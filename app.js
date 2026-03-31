@@ -1,14 +1,28 @@
 /**
- * SPK-SAW — app.js
- * Sistem Pendukung Keputusan | Simple Additive Weighting
- * -------------------------------------------------------
- * Fitur:
- *  - 4 langkah UI wizardstep
- *  - Auto-detect Cost/Benefit menggunakan Gemini AI API
- *  - Validasi total bobot = 1.0000
- *  - Perhitungan SAW lengkap dengan log detail
- *  - Tampilan ranking akhir dengan pemenang
+ * SPK Calculator — app.js
+ * Sistem Pendukung Keputusan | Multi-Metode
+ * -------------------------------------------
+ * Metode: SAW, WP, AHP, TOPSIS, MOORA, VIKOR,
+ *         PROMETHEE, ELECTRE, WASPAS, SMART
  */
+
+// ===== METHOD REGISTRY =====
+const METHODS = {
+  saw:       { id:'saw',       name:'SAW',       fullName:'Simple Additive Weighting',                                          desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan SAW.',       btnText:'Hitung SAW',       useAHP:false },
+  wp:        { id:'wp',        name:'WP',        fullName:'Weighted Product',                                                   desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan WP.',        btnText:'Hitung WP',        useAHP:false },
+  ahp:       { id:'ahp',       name:'AHP',       fullName:'Analytical Hierarchy Process',                                       desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan AHP.',       btnText:'Hitung AHP',       useAHP:true  },
+  topsis:    { id:'topsis',    name:'TOPSIS',    fullName:'Technique for Order of Preference by Similarity to Ideal Solution',  desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan TOPSIS.',    btnText:'Hitung TOPSIS',    useAHP:false },
+  moora:     { id:'moora',     name:'MOORA',     fullName:'Multi-Objective Optimization on the Basis of Ratio Analysis',        desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan MOORA.',     btnText:'Hitung MOORA',     useAHP:false },
+  vikor:     { id:'vikor',     name:'VIKOR',     fullName:'VIsekriterijumsko KOmpromisno Rangiranje',                            desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan VIKOR.',     btnText:'Hitung VIKOR',     useAHP:false },
+  promethee: { id:'promethee', name:'PROMETHEE', fullName:'Preference Ranking Organization Method for Enrichment Evaluation',   desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan PROMETHEE.', btnText:'Hitung PROMETHEE', useAHP:false },
+  electre:   { id:'electre',   name:'ELECTRE',   fullName:'Elimination Et Choix Traduisant la Realité',                         desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan ELECTRE.',   btnText:'Hitung ELECTRE',   useAHP:false },
+  waspas:    { id:'waspas',    name:'WASPAS',    fullName:'Weighted Aggregated Sum Product Assessment',                          desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan WASPAS.',    btnText:'Hitung WASPAS',    useAHP:false },
+  smart:     { id:'smart',     name:'SMART',     fullName:'Simple Multi-Attribute Rating Technique',                             desc:'Tentukan jumlah alternatif dan kriteria untuk memulai perhitungan SMART.',     btnText:'Hitung SMART',     useAHP:false },
+};
+
+// ===== CURRENT METHOD =====
+const currentMethodId = new URLSearchParams(window.location.search).get('method') || 'saw';
+const METHOD = METHODS[currentMethodId] || METHODS.saw;
 
 // ===== GEMINI API CONFIG =====
 const GEMINI_API_KEY = 'AIzaSyCAGsLjlxhHMmXMoST_7GEbIxx3W5uPeqc';
@@ -19,118 +33,95 @@ let state = {
   numAlt: 3,
   numCrit: 3,
   currentStep: 1,
-  criteria: [],   // [{ label, name, type, weight }]
-  matrix: [],     // [row][col]
-  precisionMode: 'manual'
+  criteria: [],
+  matrix: [],
+  precisionMode: 'manual',
+  ahpMatrix: [],
+  ahpWeights: [],
+  ahpCR: 0,
+  vikorV: 0.5,
+  waspasLambda: 0.5,
+  prometheeType: 'usual',
 };
 
-// Cache for detected types to avoid repeated API calls
 const typeDetectionCache = {};
-
-// Debounce timer for API calls
 let debounceTimer = null;
+
+// ===== UTILITY =====
+function escapeHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function R4(val) {
+  if (state.precisionMode === 'manual') return Math.floor(val * 10000 + 1e-8) / 10000;
+  return val;
+}
+
+function fmt(val) { return val.toFixed(4); }
 
 // ===== PRECISION MODE =====
 function setPrecision(mode) {
   state.precisionMode = mode;
   document.getElementById('prec-manual').className = 'type-btn' + (mode === 'manual' ? ' active-benefit' : '');
-  document.getElementById('prec-max').className = 'type-btn' + (mode === 'max' ? ' active-benefit' : '');
+  document.getElementById('prec-max').className    = 'type-btn' + (mode === 'max'    ? ' active-benefit' : '');
+}
+
+function setPrometheeType(type) {
+  state.prometheeType = type;
+  document.getElementById('prom-usual').className = 'type-btn' + (type === 'usual' ? ' active-benefit' : '');
+  document.getElementById('prom-vshape').className = 'type-btn' + (type === 'vshape' ? ' active-benefit' : '');
 }
 
 // ===== GEMINI API DETECTION =====
 async function detectTypeWithGemini(name) {
-  // Check cache first
   const cacheKey = name.toLowerCase().trim();
-  if (typeDetectionCache[cacheKey]) {
-    return typeDetectionCache[cacheKey];
-  }
+  if (typeDetectionCache[cacheKey]) return typeDetectionCache[cacheKey];
 
   try {
-    const prompt = `Kamu adalah ahli dalam metode SAW (Simple Additive Weighting) untuk sistem pendukung keputusan.
-
+    const prompt = `Kamu adalah ahli dalam Sistem Pendukung Keputusan.
 Tugas: Tentukan apakah kriteria berikut adalah "cost" atau "benefit".
-
 Definisi:
 - COST: Kriteria yang nilainya lebih kecil lebih baik (misal: harga, biaya, jarak, waktu, risiko)
 - BENEFIT: Kriteria yang nilainya lebih besar lebih baik (misal: kualitas, kecepatan, kepuasan, keamanan)
-
 Nama kriteria: "${name}"
-
 Jawab HANYA dengan satu kata: "cost" atau "benefit". Jangan ada penjelasan lain.`;
 
     const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: prompt
-          }]
-        }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 10,
-        }
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 10 }
       })
     });
 
-    if (!response.ok) {
-      throw new Error(`API Error: ${response.status}`);
-    }
-
+    if (!response.ok) throw new Error(`API Error: ${response.status}`);
     const data = await response.json();
     const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text?.toLowerCase().trim() || '';
-    
-    // Parse result
-    let detectedType = 'benefit'; // default
-    if (resultText.includes('cost')) {
-      detectedType = 'cost';
-    } else if (resultText.includes('benefit')) {
-      detectedType = 'benefit';
-    }
-
-    // Cache the result
+    let detectedType = resultText.includes('cost') ? 'cost' : 'benefit';
     typeDetectionCache[cacheKey] = detectedType;
-    
     return detectedType;
   } catch (error) {
-    console.warn('Gemini API error, using fallback detection:', error.message);
-    // Fallback to simple keyword detection
+    console.warn('Gemini API error, using fallback:', error.message);
     return detectTypeFallback(name);
   }
 }
 
-// ===== FALLBACK DETECTION (when API fails) =====
 function detectTypeFallback(name) {
   const lower = name.toLowerCase();
-  
-  const costKeywords = [
-    'harga', 'biaya', 'jarak', 'waktu', 'pengeluaran', 'ongkos', 'tarif',
-    'kerusakan', 'rugi', 'kerugian', 'hutang', 'kredit', 'cacat',
-    'risiko', 'resiko', 'susut', 'penyusutan', 'kriminalitas', 'macet',
-    'kemacetan', 'bunga', 'pajak', 'denda', 'kekurangan', 'keluhan',
-    'komplain', 'keterlambatan', 'lambat', 'cicilan'
-  ];
-
-  const benefitKeywords = [
-    'kualitas', 'kapasitas', 'layanan', 'stok', 'nilai', 'skor', 'performa', 
-    'rating', 'kecepatan', 'kepuasan', 'laba', 'keuntungan', 'untung', 
-    'pendapatan', 'penghasilan', 'gaji', 'fasilitas', 'pengalaman', 
-    'garansi', 'prestasi', 'keamanan', 'kenyamanan', 'omset', 'omzet', 
-    'keindahan', 'estetika', 'ketahanan', 'awet', 'akreditasi', 'kesehatan', 
-    'reputasi', 'kepercayaan', 'bonus', 'diskon', 'potongan'
-  ];
-
+  const costKeywords = ['harga','biaya','jarak','waktu','pengeluaran','ongkos','tarif',
+    'kerusakan','rugi','kerugian','hutang','kredit','cacat','risiko','resiko',
+    'susut','penyusutan','kriminalitas','macet','kemacetan','bunga','pajak',
+    'denda','kekurangan','keluhan','komplain','keterlambatan','lambat','cicilan'];
+  const benefitKeywords = ['kualitas','kapasitas','layanan','stok','nilai','skor','performa',
+    'rating','kecepatan','kepuasan','laba','keuntungan','untung','pendapatan',
+    'penghasilan','gaji','fasilitas','pengalaman','garansi','prestasi',
+    'keamanan','kenyamanan','omset','omzet','keindahan','estetika',
+    'ketahanan','awet','akreditasi','kesehatan','reputasi','kepercayaan',
+    'bonus','diskon','potongan'];
   if (costKeywords.some(k => lower.includes(k))) return 'cost';
   if (benefitKeywords.some(k => lower.includes(k))) return 'benefit';
-  return 'benefit'; // default
-}
-
-// ===== LEGACY SYNC DETECTION (for immediate use) =====
-function detectType(name) {
-  return detectTypeFallback(name);
+  return 'benefit';
 }
 
 // ===== STEP NAVIGATION =====
@@ -139,16 +130,18 @@ function goToStep(targetStep) {
     const na = parseInt(document.getElementById('num-alternatives').value);
     const nc = parseInt(document.getElementById('num-criteria').value);
     if (na < 2 || na > 20 || nc < 2 || nc > 15) {
-      alert('Jumlah alternatif harus 2–20 dan kriteria 2–15.');
+      alert('Jumlah alternatif harus 2\u201320 dan kriteria 2\u201315.');
       return;
     }
-    state.numAlt  = na;
+    state.numAlt = na;
     state.numCrit = nc;
-    buildCriteriaTable();
+    if (METHOD.useAHP) buildAHPStep2();
+    else buildCriteriaTable();
   }
 
   if (targetStep === 3) {
-    if (!collectCriteriaData()) return;
+    if (METHOD.useAHP) { if (!collectAHPData()) return; }
+    else { if (!collectCriteriaData()) return; }
     buildMatrixTable();
   }
 
@@ -156,18 +149,15 @@ function goToStep(targetStep) {
     if (!collectMatrixData()) return;
   }
 
-  // Update indicator
   for (let s = 1; s <= 4; s++) {
-    const el = document.getElementById(`step-indicator-${s}`);
-    const panel = document.getElementById(`step-${s}`);
-    el.classList.remove('active', 'completed');
+    const el = document.getElementById('step-indicator-' + s);
+    const panel = document.getElementById('step-' + s);
+    el.classList.remove('active','completed');
     panel.classList.remove('active');
-
-    if (s < targetStep)  el.classList.add('completed');
+    if (s < targetStep) el.classList.add('completed');
     if (s === targetStep) { el.classList.add('active'); panel.classList.add('active'); }
-
     if (s < 4) {
-      const line = document.getElementById(`step-line-${s}`);
+      const line = document.getElementById('step-line-' + s);
       line.classList.toggle('completed', s < targetStep);
     }
   }
@@ -180,9 +170,7 @@ function goToStep(targetStep) {
 function adjustNum(id, delta) {
   const el = document.getElementById(id);
   let val = parseInt(el.value) + delta;
-  const min = parseInt(el.min);
-  const max = parseInt(el.max);
-  val = Math.max(min, Math.min(max, val));
+  val = Math.max(parseInt(el.min), Math.min(parseInt(el.max), val));
   el.value = val;
   updateConfigPreview();
 }
@@ -193,273 +181,165 @@ function updateConfigPreview() {
   const nc = parseInt(document.getElementById('num-criteria').value) || 0;
   const container = document.getElementById('preview-chips');
   let html = '';
-
-  for (let i = 1; i <= na; i++) html += `<span class="chip chip-alt">A${i}</span>`;
-  for (let j = 1; j <= nc; j++) html += `<span class="chip chip-crit">C${j}</span>`;
+  for (let i = 1; i <= na; i++) html += '<span class="chip chip-alt">A' + i + '</span>';
+  for (let j = 1; j <= nc; j++) html += '<span class="chip chip-crit">C' + j + '</span>';
   container.innerHTML = html;
 }
 
-// ===== GENERATE RANDOM WEIGHTS =====
+// ===== RANDOM WEIGHTS =====
 function generateRandomWeights(nc) {
-  // Generate clean random weights (multiples of 0.05)
-  // This produces nicer numbers like 0.25, 0.15, 0.35, 0.25 instead of 0.2623, 0.1109, etc.
-  
-  // Generate random integers (1-20 range)
   let randomInts = [];
-  for (let i = 0; i < nc; i++) {
-    randomInts.push(Math.floor(Math.random() * 20) + 1); // 1 to 20
-  }
-  
-  // Calculate sum
-  const sum = randomInts.reduce((a, b) => a + b, 0);
-  
-  // Convert to weights (multiples of 0.05) - round to 2 decimal places
-  let weights = randomInts.map(n => Math.round((n / sum) * 100) / 100);
-  
-  // Ensure sum is exactly 1.00
-  const currentSum = Math.round(weights.reduce((a, b) => a + b, 0) * 100) / 100;
+  for (let i = 0; i < nc; i++) randomInts.push(Math.floor(Math.random() * 20) + 1);
+  const sum = randomInts.reduce(function(a, b) { return a + b; }, 0);
+  let weights = randomInts.map(function(n) { return Math.round((n / sum) * 100) / 100; });
+  const currentSum = Math.round(weights.reduce(function(a, b) { return a + b; }, 0) * 100) / 100;
   const diff = Math.round((1.0 - currentSum) * 100) / 100;
-  
   if (diff !== 0) {
-    // Adjust the largest weight
     let maxIdx = 0;
-    for (let i = 1; i < weights.length; i++) {
-      if (weights[i] > weights[maxIdx]) maxIdx = i;
-    }
+    for (let i = 1; i < weights.length; i++) if (weights[i] > weights[maxIdx]) maxIdx = i;
     weights[maxIdx] = Math.round((weights[maxIdx] + diff) * 100) / 100;
-    // Ensure not negative
     if (weights[maxIdx] < 0.01) weights[maxIdx] = 0.01;
   }
-  
-  // Convert to 4 decimal places for display consistency
-  weights = weights.map(w => Math.round(w * 10000) / 10000);
-  
-  return weights;
+  return weights.map(function(w) { return Math.round(w * 10000) / 10000; });
 }
 
-// ===== BUILD CRITERIA TABLE =====
+// ===== BUILD CRITERIA TABLE (non-AHP) =====
 function buildCriteriaTable() {
-  const na = state.numAlt;
-  const nc = state.numCrit;
-
-  // Preserve existing criteria if possible
-  const oldCriteria = state.criteria.slice();
+  var nc = state.numCrit;
+  var oldCriteria = state.criteria.slice();
   state.criteria = [];
+  var defaultWeights = generateRandomWeights(nc);
 
-  // Generate random weights that sum to 1
-  let defaultWeights = generateRandomWeights(nc);
-
-  for (let j = 0; j < nc; j++) {
-    const old = oldCriteria[j] || {};
-    
-    // Auto fill if empty
-    let w = old.weight;
-    if (w === undefined || w === '') {
-      w = defaultWeights[j];
-    }
-
+  for (var j = 0; j < nc; j++) {
+    var old = oldCriteria[j] || {};
     state.criteria.push({
-      label:  `C${j + 1}`,
-      name:   old.name   || '',
-      type:   old.type   || 'benefit',
-      weight: w,
+      label: 'C' + (j + 1),
+      name: old.name || '',
+      type: old.type || 'benefit',
+      weight: (old.weight !== undefined && old.weight !== '') ? old.weight : defaultWeights[j],
     });
   }
 
-  let rows = '';
-  for (let j = 0; j < nc; j++) {
-    const c = state.criteria[j];
-    rows += `
-      <tr>
-        <td><span class="label-crit">${c.label}</span></td>
-        <td>
-          <input
-            type="text"
-            class="form-input"
-            id="crit-name-${j}"
-            placeholder="Nama Kriteria (contoh: Harga, Kualitas)"
-            value="${escapeHtml(c.name)}"
-            oninput="onCritNameChange(${j})"
-            autocomplete="off"
-          />
-        </td>
-        <td>
-          <div class="type-toggle" id="type-toggle-${j}">
-            <button
-              class="type-btn ${c.type === 'cost' ? 'active-cost' : ''}"
-              id="type-cost-${j}"
-              onclick="setType(${j}, 'cost')"
-              title="Cost: nilai lebih kecil → lebih baik"
-            >Cost</button>
-            <button
-              class="type-btn ${c.type === 'benefit' ? 'active-benefit' : ''}"
-              id="type-benefit-${j}"
-              onclick="setType(${j}, 'benefit')"
-              title="Benefit: nilai lebih besar → lebih baik"
-            >Benefit</button>
-          </div>
-        </td>
-        <td>
-          <input
-            type="number"
-            class="form-input"
-            id="crit-weight-${j}"
-            placeholder="0.0"
-            value="${c.weight}"
-            step="0.001"
-            min="0"
-            max="1"
-            oninput="updateWeightValidator()"
-            style="max-width:110px;"
-          />
-        </td>
-      </tr>`;
+  var rows = '';
+  for (var j = 0; j < nc; j++) {
+    var c = state.criteria[j];
+    rows += '<tr>' +
+      '<td><span class="label-crit">' + c.label + '</span></td>' +
+      '<td><input type="text" class="form-input" id="crit-name-' + j + '" placeholder="Nama Kriteria (contoh: Harga, Kualitas)" value="' + escapeHtml(c.name) + '" oninput="onCritNameChange(' + j + ')" autocomplete="off" /></td>' +
+      '<td><div class="type-toggle" id="type-toggle-' + j + '">' +
+        '<button class="type-btn ' + (c.type === 'cost' ? 'active-cost' : '') + '" id="type-cost-' + j + '" onclick="setType(' + j + ', \'cost\')" title="Cost: nilai lebih kecil lebih baik">Cost</button>' +
+        '<button class="type-btn ' + (c.type === 'benefit' ? 'active-benefit' : '') + '" id="type-benefit-' + j + '" onclick="setType(' + j + ', \'benefit\')" title="Benefit: nilai lebih besar lebih baik">Benefit</button>' +
+      '</div></td>' +
+      '<td><input type="number" class="form-input" id="crit-weight-' + j + '" placeholder="0.0" value="' + c.weight + '" step="0.001" min="0" max="1" oninput="updateWeightValidator()" style="max-width:110px;" /></td>' +
+    '</tr>';
   }
 
-  document.getElementById('criteria-table-wrapper').innerHTML = `
-    <table class="criteria-table">
-      <thead>
-        <tr>
-          <th style="width:60px">ID</th>
-          <th>Nama Kriteria</th>
-          <th style="width:160px">Sifat</th>
-          <th style="width:130px">Bobot (w)</th>
-        </tr>
-      </thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+  document.getElementById('criteria-table-wrapper').innerHTML =
+    '<table class="criteria-table"><thead><tr><th style="width:60px">ID</th><th>Nama Kriteria</th><th style="width:160px">Sifat</th><th style="width:130px">Bobot (w)</th></tr></thead><tbody>' + rows + '</tbody></table>';
+
+  // Show normal criteria, hide AHP
+  document.getElementById('criteria-section').style.display = '';
+  var ahpSec = document.getElementById('ahp-section');
+  if (ahpSec) ahpSec.style.display = 'none';
 
   updateWeightValidator();
 }
 
 function onCritNameChange(j) {
-  const nameEl = document.getElementById(`crit-name-${j}`);
-  const name = nameEl.value.trim();
+  var name = document.getElementById('crit-name-' + j).value.trim();
   state.criteria[j].name = name;
-
   if (name) {
-    // Show loading state on the toggle buttons
-    const costBtn = document.getElementById(`type-cost-${j}`);
-    const benefitBtn = document.getElementById(`type-benefit-${j}`);
-    
-    // Add loading indicator
+    var costBtn = document.getElementById('type-cost-' + j);
+    var benefitBtn = document.getElementById('type-benefit-' + j);
     costBtn.innerHTML = '<span class="loading-dots">...</span>';
     benefitBtn.innerHTML = '<span class="loading-dots">...</span>';
     costBtn.disabled = true;
     benefitBtn.disabled = true;
-
-    // Debounce the API call
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(async () => {
+    debounceTimer = setTimeout(async function() {
       try {
-        const detected = await detectTypeWithGemini(name);
+        var detected = await detectTypeWithGemini(name);
         setType(j, detected);
-      } catch (error) {
-        console.error('Detection error:', error);
-        setType(j, 'benefit'); // fallback
-      } finally {
-        // Remove loading state
-        costBtn.innerHTML = 'Cost';
-        benefitBtn.innerHTML = 'Benefit';
-        costBtn.disabled = false;
-        benefitBtn.disabled = false;
+      } catch(e) { setType(j, 'benefit'); }
+      finally {
+        costBtn.innerHTML = 'Cost'; benefitBtn.innerHTML = 'Benefit';
+        costBtn.disabled = false; benefitBtn.disabled = false;
       }
-    }, 500); // 500ms debounce
+    }, 500);
   }
 }
 
 function setType(j, type) {
   state.criteria[j].type = type;
-  const costBtn = document.getElementById(`type-cost-${j}`);
-  const benefitBtn = document.getElementById(`type-benefit-${j}`);
-  
-  // Reset button text and state
-  costBtn.innerHTML = 'Cost';
-  benefitBtn.innerHTML = 'Benefit';
-  costBtn.disabled = false;
-  benefitBtn.disabled = false;
-  
+  var costBtn = document.getElementById('type-cost-' + j);
+  var benefitBtn = document.getElementById('type-benefit-' + j);
+  costBtn.innerHTML = 'Cost'; benefitBtn.innerHTML = 'Benefit';
+  costBtn.disabled = false; benefitBtn.disabled = false;
   costBtn.className = 'type-btn' + (type === 'cost' ? ' active-cost' : '');
   benefitBtn.className = 'type-btn' + (type === 'benefit' ? ' active-benefit' : '');
 }
 
 // ===== WEIGHT VALIDATOR =====
 function updateWeightValidator() {
-  let total = 0;
-  const nc = state.numCrit;
-  for (let j = 0; j < nc; j++) {
-    const val = parseFloat(document.getElementById(`crit-weight-${j}`)?.value) || 0;
-    total += val;
+  var total = 0;
+  for (var j = 0; j < state.numCrit; j++) {
+    var el = document.getElementById('crit-weight-' + j);
+    total += parseFloat(el ? el.value : 0) || 0;
   }
   total = Math.round(total * 10000) / 10000;
 
-  const totalEl  = document.getElementById('wv-total');
-  const barEl    = document.getElementById('wv-bar');
-  const statusEl = document.getElementById('wv-status');
-  const btnNext  = document.getElementById('btn-to-step3');
+  var totalEl  = document.getElementById('wv-total');
+  var barEl    = document.getElementById('wv-bar');
+  var statusEl = document.getElementById('wv-status');
+  var btnNext  = document.getElementById('btn-to-step3');
 
   totalEl.textContent = total.toFixed(4);
+  barEl.style.width = Math.min(total * 100, 110) + '%';
 
-  const pct = Math.min(total * 100, 110);
-  barEl.style.width = pct + '%';
-
-  const exact = Math.abs(total - 1.0) < 0.0001;
-  const over  = total > 1.0001;
-
+  var exact = Math.abs(total - 1.0) < 0.0001;
+  var over  = total > 1.0001;
   barEl.classList.toggle('exact', exact);
   barEl.classList.toggle('over', over);
+  statusEl.classList.remove('ok','err','warn');
 
-  statusEl.classList.remove('ok', 'err', 'warn');
   if (exact) {
-    statusEl.textContent = '✓ Total bobot valid! Anda dapat melanjutkan.';
+    statusEl.textContent = '\u2713 Total bobot valid! Anda dapat melanjutkan.';
     statusEl.classList.add('ok');
     btnNext.disabled = false;
   } else if (over) {
-    statusEl.textContent = `⚠ Total melebihi 1.0 (lebih ${(total - 1).toFixed(4)}). Kurangi bobot.`;
+    statusEl.textContent = '\u26A0 Total melebihi 1.0 (lebih ' + (total - 1).toFixed(4) + '). Kurangi bobot.';
     statusEl.classList.add('warn');
     btnNext.disabled = true;
   } else {
-    statusEl.textContent = `✗ Kurang ${(1 - total).toFixed(4)} lagi untuk mencapai total 1.0.`;
+    statusEl.textContent = '\u2717 Kurang ' + (1 - total).toFixed(4) + ' lagi untuk mencapai total 1.0.';
     statusEl.classList.add('err');
     btnNext.disabled = true;
   }
 }
 
-// ===== AUTO DISTRIBUTE WEIGHTS =====
 function autoDistributeWeights() {
-  const nc = state.numCrit;
-  
-  // Generate random weights that sum to exactly 1
-  const randomWeights = generateRandomWeights(nc);
-
-  for (let j = 0; j < nc; j++) {
-    document.getElementById(`crit-weight-${j}`).value = randomWeights[j];
+  var nc = state.numCrit;
+  var randomWeights = generateRandomWeights(nc);
+  for (var j = 0; j < nc; j++) {
+    document.getElementById('crit-weight-' + j).value = randomWeights[j];
   }
   updateWeightValidator();
 }
 
 // ===== COLLECT CRITERIA DATA =====
 function collectCriteriaData() {
-  const nc = state.numCrit;
-  for (let j = 0; j < nc; j++) {
-    const name = document.getElementById(`crit-name-${j}`).value.trim();
-    const weight = parseFloat(document.getElementById(`crit-weight-${j}`).value);
-    if (!name) {
-      alert(`Nama kriteria C${j+1} belum diisi.`);
-      return false;
-    }
-    if (isNaN(weight) || weight <= 0) {
-      alert(`Bobot C${j+1} tidak valid.`);
-      return false;
-    }
-    state.criteria[j].name   = name;
+  var nc = state.numCrit;
+  for (var j = 0; j < nc; j++) {
+    var name = document.getElementById('crit-name-' + j).value.trim();
+    var weight = parseFloat(document.getElementById('crit-weight-' + j).value);
+    if (!name) { alert('Nama kriteria C' + (j+1) + ' belum diisi.'); return false; }
+    if (isNaN(weight) || weight <= 0) { alert('Bobot C' + (j+1) + ' tidak valid.'); return false; }
+    state.criteria[j].name = name;
     state.criteria[j].weight = weight;
   }
-
-  // Recheck total
-  const total = state.criteria.reduce((s, c) => s + c.weight, 0);
+  var total = state.criteria.reduce(function(s,c){ return s + c.weight; }, 0);
   if (Math.abs(total - 1.0) > 0.0001) {
-    alert(`Total bobot = ${total.toFixed(4)}. Harus tepat 1.0000!`);
+    alert('Total bobot = ' + total.toFixed(4) + '. Harus tepat 1.0000!');
     return false;
   }
   return true;
@@ -467,72 +347,46 @@ function collectCriteriaData() {
 
 // ===== BUILD MATRIX TABLE =====
 function buildMatrixTable() {
-  const na = state.numAlt;
-  const nc = state.numCrit;
-
-  // Preserve old matrix values
-  const oldMatrix = state.matrix;
+  var na = state.numAlt, nc = state.numCrit;
+  var oldMatrix = state.matrix;
   state.matrix = [];
-  for (let i = 0; i < na; i++) {
+  for (var i = 0; i < na; i++) {
     state.matrix[i] = [];
-    for (let j = 0; j < nc; j++) {
+    for (var j = 0; j < nc; j++) {
       state.matrix[i][j] = (oldMatrix[i] && oldMatrix[i][j] !== undefined) ? oldMatrix[i][j] : '';
     }
   }
 
-  // Header
-  let header = '<tr><th>Alternatif</th>';
-  for (let j = 0; j < nc; j++) {
-    const c = state.criteria[j];
-    header += `<th>
-      ${escapeHtml(c.label)}: ${escapeHtml(c.name)}
-      <br/>
-      <span class="type-badge ${c.type}">${c.type.toUpperCase()}</span>
-      <span style="font-size:0.7rem;color:var(--text-muted);font-weight:400;"> w=${c.weight.toFixed(4)}</span>
-    </th>`;
+  var header = '<tr><th>Alternatif</th>';
+  for (var j = 0; j < nc; j++) {
+    var c = state.criteria[j];
+    header += '<th>' + escapeHtml(c.label) + ': ' + escapeHtml(c.name) +
+      '<br/><span class="type-badge ' + c.type + '">' + c.type.toUpperCase() + '</span>' +
+      '<span style="font-size:0.7rem;color:var(--text-muted);font-weight:400;"> w=' + c.weight.toFixed(4) + '</span></th>';
   }
   header += '</tr>';
 
-  // Rows
-  let rows = '';
-  for (let i = 0; i < na; i++) {
-    rows += `<tr><td><span class="label-alt">A${i+1}</span></td>`;
-    for (let j = 0; j < nc; j++) {
-      const val = state.matrix[i][j];
-      rows += `<td>
-        <input
-          type="number"
-          class="form-input"
-          id="m-${i}-${j}"
-          placeholder="0"
-          value="${val}"
-          step="any"
-          min="0"
-          oninput="state.matrix[${i}][${j}]=this.value"
-        />
-      </td>`;
+  var rows = '';
+  for (var i = 0; i < na; i++) {
+    rows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>';
+    for (var j = 0; j < nc; j++) {
+      rows += '<td><input type="number" class="form-input" id="m-' + i + '-' + j + '" placeholder="0" value="' + state.matrix[i][j] + '" step="any" min="0" oninput="state.matrix[' + i + '][' + j + ']=this.value" /></td>';
     }
     rows += '</tr>';
   }
 
-  document.getElementById('matrix-table-wrapper').innerHTML = `
-    <div class="table-scroll-wrapper">
-      <table class="decision-table">
-        <thead>${header}</thead>
-        <tbody>${rows}</tbody>
-      </table>
-    </div>`;
+  document.getElementById('matrix-table-wrapper').innerHTML =
+    '<div class="table-scroll-wrapper"><table class="decision-table"><thead>' + header + '</thead><tbody>' + rows + '</tbody></table></div>';
 }
 
 // ===== COLLECT MATRIX DATA =====
 function collectMatrixData() {
-  const na = state.numAlt;
-  const nc = state.numCrit;
-  for (let i = 0; i < na; i++) {
-    for (let j = 0; j < nc; j++) {
-      const val = parseFloat(document.getElementById(`m-${i}-${j}`).value);
+  var na = state.numAlt, nc = state.numCrit;
+  for (var i = 0; i < na; i++) {
+    for (var j = 0; j < nc; j++) {
+      var val = parseFloat(document.getElementById('m-' + i + '-' + j).value);
       if (isNaN(val) || val < 0) {
-        alert(`Nilai A${i+1}-${state.criteria[j].label} belum diisi atau tidak valid.`);
+        alert('Nilai A' + (i+1) + '-' + state.criteria[j].label + ' belum diisi atau tidak valid.');
         return false;
       }
       state.matrix[i][j] = val;
@@ -541,259 +395,980 @@ function collectMatrixData() {
   return true;
 }
 
-// ===== SAW CALCULATION ENGINE =====
-function calculateSAW() {
+// ===== CALCULATE DISPATCHER =====
+function calculate() {
   if (!collectMatrixData()) return;
-
-  const na   = state.numAlt;
-  const nc   = state.numCrit;
-  const crit = state.criteria;
-  const mat  = state.matrix;
-
-  // Step 1: Find min/max per column
-  const colMax = [], colMin = [];
-  for (let j = 0; j < nc; j++) {
-    const colVals = mat.map(row => row[j]);
-    colMax[j] = Math.max(...colVals);
-    colMin[j] = Math.min(...colVals);
-  }
-
-  // Step 2: Normalize matrix R
-  const R = [];
-  for (let i = 0; i < na; i++) {
-    R[i] = [];
-    for (let j = 0; j < nc; j++) {
-      const x = mat[i][j];
-      if (crit[j].type === 'benefit') {
-        R[i][j] = colMax[j] !== 0 ? x / colMax[j] : 0;
-      } else {
-        R[i][j] = x !== 0 ? colMin[j] / x : 0;
-      }
-      
-      // Jika mode presisi manual, potong (truncate) batas 4 desimal persis
-      if (state.precisionMode === 'manual') {
-        R[i][j] = Math.floor(R[i][j] * 10000 + 1e-8) / 10000;
-      }
-    }
-  }
-
-  // Step 3: Weighted sum (V)
-  const V = [];
-  for (let i = 0; i < na; i++) {
-    let sum = 0;
-    for (let j = 0; j < nc; j++) {
-      let rVal = R[i][j];
-      let wVal = crit[j].weight;
-      let stepVal = rVal * wVal;
-      
-      if (state.precisionMode === 'manual') {
-        stepVal = Math.floor(stepVal * 10000 + 1e-8) / 10000;
-      }
-      
-      sum += stepVal;
-    }
-    
-    if (state.precisionMode === 'manual') {
-      V[i] = Math.floor(sum * 10000 + 1e-8) / 10000;
-    } else {
-      V[i] = sum;
-    }
-  }
-
-  // Step 4: Rank
-  const ranked = V.map((v, i) => ({ alt: `A${i+1}`, score: v, idx: i }))
-                   .sort((a, b) => b.score - a.score);
-
-  // Render results
-  renderResults({ na, nc, crit, mat, colMax, colMin, R, V, ranked });
+  var fn = {
+    saw: calculateSAW, wp: calculateWP, ahp: calculateAHP,
+    topsis: calculateTOPSIS, moora: calculateMOORA, vikor: calculateVIKOR,
+    promethee: calculatePROMETHEE, electre: calculateELECTRE,
+    waspas: calculateWASPAS, smart: calculateSMART
+  };
+  (fn[METHOD.id] || calculateSAW)();
   goToStep(4);
 }
 
-// ===== RENDER RESULTS =====
-function renderResults({ na, nc, crit, mat, colMax, colMin, R, V, ranked }) {
-  const winner = ranked[0];
-  const area   = document.getElementById('results-area');
+// ===== SHARED HELPERS =====
+function getCommonData() {
+  return { na: state.numAlt, nc: state.numCrit, crit: state.criteria, mat: state.matrix };
+}
 
-  // --- Banner ---
-  let html = `
-    <div class="result-summary-banner">
-      <div class="banner-icon">🏆</div>
-      <div>
-        <div class="banner-title">Alternatif Terpilih (Nilai Preferensi Tertinggi)</div>
-        <div class="banner-alt">${winner.alt}</div>
-        <div class="banner-sub">Skor SAW tertinggi: <strong style="color:var(--green-light);font-family:var(--font-mono)">${winner.score.toFixed(4)}</strong></div>
-      </div>
-    </div>`;
+function getColMaxMin(mat, nc) {
+  var colMax = [], colMin = [];
+  for (var j = 0; j < nc; j++) {
+    var colVals = mat.map(function(row){ return row[j]; });
+    colMax[j] = Math.max.apply(null, colVals);
+    colMin[j] = Math.min.apply(null, colVals);
+  }
+  return { colMax: colMax, colMin: colMin };
+}
 
-  // --- Section 1: Original Matrix ---
-  html += `
-    <div class="result-section">
-      <div class="result-card">
-        <div class="result-title">
-          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke="currentColor" stroke-width="2"/></svg>
-          Langkah 1 — Matriks Keputusan Awal (X)
-        </div>
-        <div class="table-scroll-wrapper">
-          <table class="norm-table" style="--cyan-light:var(--amber-light)">
-            <thead>
-              <tr>
-                <th>Alternatif</th>
-                ${crit.map((c,j) => `<th>${c.label}<br/><span style="font-size:0.7rem;opacity:0.7">${escapeHtml(c.name)}</span></th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${Array.from({length: na}, (_,i) => `
-                <tr>
-                  <td><span class="label-alt">A${i+1}</span></td>
-                  ${Array.from({length: nc}, (_,j) => `<td class="norm-value" style="color:var(--amber-light)">${mat[i][j].toFixed(4)}</td>`).join('')}
-                </tr>`).join('')}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td style="font-size:0.72rem;color:var(--text-muted);font-weight:600">MAX</td>
-                ${colMax.map((v,j) => `<td><span class="minmax-chip chip-max">MAX: ${v}</span></td>`).join('')}
-              </tr>
-              <tr>
-                <td style="font-size:0.72rem;color:var(--text-muted);font-weight:600">MIN</td>
-                ${colMin.map((v,j) => `<td><span class="minmax-chip chip-min">MIN: ${v}</span></td>`).join('')}
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-      </div>
-    </div>`;
+// ===== SHARED RENDER HELPERS =====
+function renderBanner(winner, methodName, scoreLabel) {
+  return '<div class="result-summary-banner">' +
+    '<div class="banner-icon">\uD83C\uDFC6</div><div>' +
+    '<div class="banner-title">Alternatif Terpilih (' + methodName + ')</div>' +
+    '<div class="banner-alt">' + winner.alt + '</div>' +
+    '<div class="banner-sub">' + scoreLabel + ': <strong style="color:var(--green-light);font-family:var(--font-mono)">' + fmt(winner.score) + '</strong></div>' +
+    '</div></div>';
+}
 
-  // --- Section 2: Normalization ---
-  html += `
-    <div class="result-section">
-      <div class="result-card">
-        <div class="result-title">
-          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Langkah 2 — Matriks Normalisasi (R)
-        </div>
-        <p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">
-          Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">Benefit → r = x / max(x) &nbsp;|&nbsp; Cost → r = min(x) / x</code>
-        </p>
-        <div class="table-scroll-wrapper">
-          <table class="norm-table">
-            <thead>
-              <tr>
-                <th>Alternatif</th>
-                ${crit.map((c,j) => `<th>
-                  ${c.label}<br/>
-                  <span class="type-badge ${c.type}" style="font-size:0.6rem">${c.type}</span>
-                </th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${Array.from({length: na}, (_,i) => `
-                <tr>
-                  <td><span class="label-alt">A${i+1}</span></td>
-                  ${Array.from({length: nc}, (_,j) => {
-                    const isMax = crit[j].type === 'benefit' && mat[i][j] === colMax[j];
-                    const isMin = crit[j].type === 'cost'    && mat[i][j] === colMin[j];
-                    return `<td>
-                      <span class="norm-value">${R[i][j].toFixed(4)}</span>
-                      ${isMax || isMin ? `<span class="minmax-chip ${isMax?'chip-max':'chip-min'}">${isMax?'MAX':'MIN'}</span>` : ''}
-                    </td>`;
-                  }).join('')}
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>`;
+function renderOriginalMatrix(mat, crit, colMax, colMin) {
+  var na = mat.length, nc = crit.length;
+  var ths = ''; for (var j = 0; j < nc; j++) ths += '<th>' + crit[j].label + '<br/><span style="font-size:0.7rem;opacity:0.7">' + escapeHtml(crit[j].name) + '</span></th>';
+  var trs = ''; for (var i = 0; i < na; i++) { trs += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>'; for (var j = 0; j < nc; j++) trs += '<td class="norm-value" style="color:var(--amber-light)">' + fmt(mat[i][j]) + '</td>'; trs += '</tr>'; }
+  var maxR = ''; for (var j = 0; j < nc; j++) maxR += '<td><span class="minmax-chip chip-max">MAX: ' + colMax[j] + '</span></td>';
+  var minR = ''; for (var j = 0; j < nc; j++) minR += '<td><span class="minmax-chip chip-min">MIN: ' + colMin[j] + '</span></td>';
+  return '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke="currentColor" stroke-width="2"/></svg> Langkah 1 \u2014 Matriks Keputusan Awal (X)</div>' +
+    '<div class="table-scroll-wrapper"><table class="norm-table" style="--cyan-light:var(--amber-light)"><thead><tr><th>Alternatif</th>' + ths + '</tr></thead><tbody>' + trs + '</tbody>' +
+    '<tfoot><tr><td style="font-size:0.72rem;color:var(--text-muted);font-weight:600">MAX</td>' + maxR + '</tr>' +
+    '<tr><td style="font-size:0.72rem;color:var(--text-muted);font-weight:600">MIN</td>' + minR + '</tr></tfoot></table></div></div></div>';
+}
 
-  // --- Section 3: Calculation Log ---
-  const logEntries = Array.from({length: na}, (_,i) => {
-    const parts = crit.map((c,j) =>
-      `<span class="val-r">${R[i][j].toFixed(4)}</span>&nbsp;<span style="color:var(--text-muted)">×</span>&nbsp;<span class="val-w">${c.weight.toFixed(4)}</span>&nbsp;<span style="color:var(--text-muted);font-size:0.7rem">(${escapeHtml(c.label)})</span>`
-    );
-    const partSum = crit.map((c,j) => {
-      let stepVal = R[i][j] * c.weight;
-      if (state.precisionMode === 'manual') {
-        stepVal = Math.floor(stepVal * 10000 + 1e-8) / 10000;
-      }
-      return stepVal.toFixed(4);
+function renderNormMatrix(R, crit, title, formula) {
+  var na = R.length, nc = crit.length;
+  var ths = ''; for (var j = 0; j < nc; j++) ths += '<th>' + crit[j].label + '<br/><span class="type-badge ' + crit[j].type + '" style="font-size:0.6rem">' + crit[j].type + '</span></th>';
+  var trs = ''; for (var i = 0; i < na; i++) { trs += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>'; for (var j = 0; j < nc; j++) trs += '<td><span class="norm-value">' + fmt(R[i][j]) + '</span></td>'; trs += '</tr>'; }
+  return '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> ' + title + '</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">' + formula + '</code></p>' +
+    '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr><th>Alternatif</th>' + ths + '</tr></thead><tbody>' + trs + '</tbody></table></div></div></div>';
+}
+
+function renderGenericTable(title, icon, headers, bodyRows) {
+  var ths = ''; for (var h = 0; h < headers.length; h++) ths += '<th>' + headers[h] + '</th>';
+  return '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + icon + ' ' + title + '</div>' +
+    '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr>' + ths + '</tr></thead><tbody>' + bodyRows + '</tbody></table></div></div></div>';
+}
+
+function renderRanking(ranked, methodName) {
+  var rows = '';
+  for (var rank = 0; rank < ranked.length; rank++) {
+    var item = ranked[rank];
+    var isWinner = rank === 0;
+    var bc = rank === 0 ? 'rank-1' : rank === 1 ? 'rank-2' : rank === 2 ? 'rank-3' : 'rank-other';
+    var pct = ranked[0].score !== 0 ? (item.score / ranked[0].score * 100).toFixed(1) : '0';
+    rows += '<tr class="' + (isWinner ? 'rank-winner' : '') + '">' +
+      '<td><span class="rank-badge ' + bc + '">' + (rank+1) + '</span></td>' +
+      '<td><span class="label-alt">' + item.alt + '</span>' + (isWinner ? '<span class="winner-badge">\uD83C\uDFC6 Terbaik</span>' : '') + '</td>' +
+      '<td class="rank-score">' + fmt(item.score) + '</td>' +
+      '<td><div style="background:rgba(52,211,153,0.15);border-radius:99px;height:8px;overflow:hidden;min-width:100px;max-width:160px;margin:0 auto">' +
+        '<div style="height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--cyan));width:' + pct + '%"></div></div></td></tr>';
+  }
+  return '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Ranking Akhir \u2014 ' + methodName + '</div>' +
+    '<div class="table-scroll-wrapper"><table class="ranking-table"><thead><tr><th style="width:60px">Rank</th><th>Alternatif</th><th>Nilai Preferensi</th><th>Proporsi</th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>';
+}
+
+function renderRankingAsc(ranked, methodName, label) {
+  var rows = '';
+  var maxQ = ranked.length > 0 ? ranked[ranked.length - 1].score : 1;
+  if (maxQ === 0) maxQ = 1;
+  for (var rank = 0; rank < ranked.length; rank++) {
+    var item = ranked[rank];
+    var isWinner = rank === 0;
+    var bc = rank === 0 ? 'rank-1' : rank === 1 ? 'rank-2' : rank === 2 ? 'rank-3' : 'rank-other';
+    var pct = ((1 - item.score / maxQ) * 100).toFixed(1);
+    if (pct < 5) pct = 5;
+    rows += '<tr class="' + (isWinner ? 'rank-winner' : '') + '">' +
+      '<td><span class="rank-badge ' + bc + '">' + (rank+1) + '</span></td>' +
+      '<td><span class="label-alt">' + item.alt + '</span>' + (isWinner ? '<span class="winner-badge">\uD83C\uDFC6 Terbaik</span>' : '') + '</td>' +
+      '<td class="rank-score">' + fmt(item.score) + '</td>' +
+      '<td><div style="background:rgba(52,211,153,0.15);border-radius:99px;height:8px;overflow:hidden;min-width:100px;max-width:160px;margin:0 auto">' +
+        '<div style="height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--cyan));width:' + pct + '%"></div></div></td></tr>';
+  }
+  return '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Ranking Akhir \u2014 ' + methodName + ' (' + label + ' terendah = terbaik)</div>' +
+    '<div class="table-scroll-wrapper"><table class="ranking-table"><thead><tr><th style="width:60px">Rank</th><th>Alternatif</th><th>' + label + '</th><th>Proporsi</th></tr></thead><tbody>' + rows + '</tbody></table></div></div></div>';
+}
+
+var ICON_TABLE = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M3 9h18M9 3v18" stroke="currentColor" stroke-width="2"/></svg>';
+var ICON_CALC = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+var ICON_CHART = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var ICON_PLUS = '<svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+
+
+// =============================================================
+//   SAW — Simple Additive Weighting
+// =============================================================
+function calculateSAW() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // Normalize
+  var R = [];
+  for (var i = 0; i < na; i++) {
+    R[i] = [];
+    for (var j = 0; j < nc; j++) {
+      var x = mat[i][j];
+      if (crit[j].type === 'benefit') R[i][j] = colMax[j] !== 0 ? R4(x / colMax[j]) : 0;
+      else R[i][j] = x !== 0 ? R4(colMin[j] / x) : 0;
+    }
+  }
+
+  // Weighted sum
+  var V = [];
+  for (var i = 0; i < na; i++) {
+    var sum = 0;
+    for (var j = 0; j < nc; j++) sum += R4(R[i][j] * crit[j].weight);
+    V[i] = R4(sum);
+  }
+
+  var ranked = V.map(function(v,i){ return {alt:'A'+(i+1), score:v}; }).sort(function(a,b){ return b.score - a.score; });
+
+  // Render
+  var html = renderBanner(ranked[0], 'SAW', 'Skor SAW tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(R, crit, 'Langkah 2 \u2014 Matriks Normalisasi (R)', 'Benefit \u2192 r = x / max(x) &nbsp;|&nbsp; Cost \u2192 r = min(x) / x');
+
+  // Calc log
+  var logEntries = '';
+  for (var i = 0; i < na; i++) {
+    var parts = '', partSum = '';
+    for (var j = 0; j < nc; j++) {
+      if (j > 0) { parts += '&nbsp;<span class="op-plus">+</span>&nbsp;'; partSum += '&nbsp;<span class="op-plus">+</span>&nbsp;'; }
+      parts += '<span class="val-r">' + fmt(R[i][j]) + '</span>&nbsp;\u00D7&nbsp;<span class="val-w">' + fmt(crit[j].weight) + '</span>&nbsp;<span style="color:var(--text-muted);font-size:0.7rem">(' + escapeHtml(crit[j].label) + ')</span>';
+      partSum += fmt(R4(R[i][j] * crit[j].weight));
+    }
+    logEntries += '<div class="log-entry"><div class="log-alt">Alternatif A' + (i+1) + '</div>' +
+      '<div class="log-formula">V<sub>A' + (i+1) + '</sub> = ' + parts + '</div>' +
+      '<div class="log-formula" style="margin-top:0.4rem;color:var(--text-muted)">&nbsp;&nbsp;= ' + partSum + '</div>' +
+      '<div class="log-result">&nbsp;&nbsp;<span class="op-eq">= ' + fmt(V[i]) + '</span></div></div>';
+  }
+
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Langkah 3 \u2014 Log Detail Perhitungan (V)</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">V<sub>i</sub> = \u03A3 (r<sub>ij</sub> \u00D7 w<sub>j</sub>)</code></p>' +
+    '<div class="calc-log">' + logEntries + '</div></div></div>';
+
+  html += renderRanking(ranked, 'SAW');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   WP — Weighted Product
+// =============================================================
+function calculateWP() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // S vector
+  var S = [];
+  for (var i = 0; i < na; i++) {
+    var product = 1;
+    for (var j = 0; j < nc; j++) {
+      var exp = crit[j].type === 'benefit' ? crit[j].weight : -crit[j].weight;
+      product *= Math.pow(mat[i][j], exp);
+    }
+    S[i] = R4(product);
+  }
+
+  var sumS = S.reduce(function(a,b){ return a+b; }, 0);
+  var V = S.map(function(s){ return R4(s / sumS); });
+  var ranked = V.map(function(v,i){ return {alt:'A'+(i+1), score:v}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'WP', 'Skor WP tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+
+  // S vector table
+  var sRows = '';
+  for (var i = 0; i < na; i++) sRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td><td class="norm-value">' + fmt(S[i]) + '</td></tr>';
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CHART + ' Langkah 2 \u2014 Vektor S (Perkalian Terbobot)</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">S<sub>i</sub> = \u03A0 (x<sub>ij</sub><sup>w<sub>j</sub></sup>) benefit | S<sub>i</sub> = \u03A0 (x<sub>ij</sub><sup>-w<sub>j</sub></sup>) cost</code></p>' +
+    '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr><th>Alternatif</th><th>Nilai S</th></tr></thead><tbody>' + sRows + '</tbody></table></div></div></div>';
+
+  // Log
+  var logEntries = '';
+  for (var i = 0; i < na; i++) {
+    var parts = '';
+    for (var j = 0; j < nc; j++) {
+      if (j > 0) parts += ' \u00D7 ';
+      var exp = crit[j].type === 'benefit' ? crit[j].weight : -crit[j].weight;
+      parts += mat[i][j] + '<sup>' + fmt(exp) + '</sup>';
+    }
+    logEntries += '<div class="log-entry"><div class="log-alt">Alternatif A' + (i+1) + '</div>' +
+      '<div class="log-formula">S<sub>A' + (i+1) + '</sub> = ' + parts + ' = <span class="op-eq">' + fmt(S[i]) + '</span></div>' +
+      '<div class="log-formula" style="margin-top:0.3rem">V<sub>A' + (i+1) + '</sub> = ' + fmt(S[i]) + ' / ' + fmt(sumS) + ' = <span class="op-eq">' + fmt(V[i]) + '</span></div></div>';
+  }
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Langkah 3 \u2014 Log Detail Perhitungan</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">V<sub>i</sub> = S<sub>i</sub> / \u03A3 S<sub>k</sub></code></p>' +
+    '<div class="calc-log">' + logEntries + '</div></div></div>';
+
+  html += renderRanking(ranked, 'WP');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   AHP — Analytical Hierarchy Process
+// =============================================================
+var AHP_RI = [0, 0, 0.58, 0.90, 1.12, 1.24, 1.32, 1.41, 1.45, 1.49, 1.51, 1.53, 1.56, 1.57, 1.59];
+
+// AHP Saaty Scale (1/9 to 9) with reciprocals
+var AHP_SCALE = [[1/9,'1/9'],[1/8,'1/8'],[1/7,'1/7'],[1/6,'1/6'],[1/5,'1/5'],[1/4,'1/4'],[1/3,'1/3'],[1/2,'1/2'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[6,'6'],[7,'7'],[8,'8'],[9,'9']];
+function ahpSelectHTML(i, j) {
+  var opts = '';
+  for (var s = 0; s < AHP_SCALE.length; s++) {
+    opts += '<option value="' + AHP_SCALE[s][0] + '"' + (AHP_SCALE[s][0] === 1 ? ' selected' : '') + '>' + AHP_SCALE[s][1] + '</option>';
+  }
+  return '<select class="form-input" id="ahp-' + i + '-' + j + '" onchange="updateAHPMatrix(' + i + ',' + j + ')" style="max-width:85px;margin:0 auto;display:block;text-align:center;padding:0.35rem;font-size:0.85rem;cursor:pointer;">' + opts + '</select>';
+}
+
+function buildAHPStep2() {
+  var nc = state.numCrit;
+  var oldCriteria = state.criteria.slice();
+  state.criteria = [];
+  for (var j = 0; j < nc; j++) {
+    state.criteria.push({
+      label: 'C' + (j+1),
+      name: (oldCriteria[j] || {}).name || '',
+      type: (oldCriteria[j] || {}).type || 'benefit',
+      weight: 0,
     });
-    return `
-      <div class="log-entry">
-        <div class="log-alt">Alternatif A${i+1}</div>
-        <div class="log-formula">
-          V<sub>A${i+1}</sub> = ${parts.join(`&nbsp;<span class="op-plus">+</span>&nbsp;`)}
-        </div>
-        <div class="log-formula" style="margin-top:0.4rem;color:var(--text-muted)">
-          &nbsp;&nbsp;= ${partSum.join('&nbsp;<span class="op-plus">+</span>&nbsp;')}
-        </div>
-        <div class="log-result">
-          &nbsp;&nbsp;<span class="op-eq">= ${V[i].toFixed(4)}</span>
-        </div>
-      </div>`;
-  });
+  }
 
-  html += `
-    <div class="result-section">
-      <div class="result-card">
-        <div class="result-title">
-          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h16M4 18h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          Langkah 3 — Log Detail Perhitungan (V)
-        </div>
-        <p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">
-          Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">V<sub>i</sub> = Σ (r<sub>ij</sub> × w<sub>j</sub>)</code>
-        </p>
-        <div class="calc-log">${logEntries.join('')}</div>
-      </div>
-    </div>`;
+  // Criteria name + type inputs
+  var nameRows = '';
+  for (var j = 0; j < nc; j++) {
+    var c = state.criteria[j];
+    nameRows += '<tr><td><span class="label-crit">' + c.label + '</span></td>' +
+      '<td><input type="text" class="form-input" id="crit-name-' + j + '" placeholder="Nama Kriteria" value="' + escapeHtml(c.name) + '" oninput="onCritNameChange(' + j + ')" autocomplete="off" /></td>' +
+      '<td><div class="type-toggle" id="type-toggle-' + j + '">' +
+        '<button class="type-btn ' + (c.type === 'cost' ? 'active-cost' : '') + '" id="type-cost-' + j + '" onclick="setType(' + j + ', \'cost\')">Cost</button>' +
+        '<button class="type-btn ' + (c.type === 'benefit' ? 'active-benefit' : '') + '" id="type-benefit-' + j + '" onclick="setType(' + j + ', \'benefit\')">Benefit</button>' +
+      '</div></td></tr>';
+  }
+  document.getElementById('ahp-criteria-names').innerHTML =
+    '<table class="criteria-table"><thead><tr><th style="width:60px">ID</th><th>Nama Kriteria</th><th style="width:160px">Sifat</th></tr></thead><tbody>' + nameRows + '</tbody></table>';
 
-  // --- Section 4: Ranking ---
-  const rankRows = ranked.map((item, rank) => {
-    const isWinner = rank === 0;
-    const badgeClass = rank === 0 ? 'rank-1' : rank === 1 ? 'rank-2' : rank === 2 ? 'rank-3' : 'rank-other';
-    return `
-      <tr class="${isWinner ? 'rank-winner' : ''}">
-        <td><span class="rank-badge ${badgeClass}">${rank+1}</span></td>
-        <td>
-          <span class="label-alt">${item.alt}</span>
-          ${isWinner ? '<span class="winner-badge">🏆 Terbaik</span>' : ''}
-        </td>
-        <td class="rank-score">${item.score.toFixed(4)}</td>
-        <td>
-          <div style="background:rgba(52,211,153,0.15);border-radius:99px;height:8px;overflow:hidden;min-width:100px;max-width:160px;margin:0 auto">
-            <div style="height:100%;border-radius:99px;background:linear-gradient(90deg,var(--green),var(--cyan));width:${(item.score / ranked[0].score * 100).toFixed(1)}%"></div>
-          </div>
-        </td>
-      </tr>`;
-  });
+  // Pairwise comparison matrix
+  state.ahpMatrix = [];
+  for (var i = 0; i < nc; i++) { state.ahpMatrix[i] = []; for (var j = 0; j < nc; j++) state.ahpMatrix[i][j] = 1; }
 
-  html += `
-    <div class="result-section">
-      <div class="result-card">
-        <div class="result-title">
-          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M18 20V10M12 20V4M6 20v-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          Langkah 4 — Ranking Akhir (diurutkan tertinggi ke terendah)
-        </div>
-        <div class="table-scroll-wrapper">
-          <table class="ranking-table">
-            <thead>
-              <tr>
-                <th style="width:60px">Rank</th>
-                <th>Alternatif</th>
-                <th>Nilai Preferensi (V)</th>
-                <th>Proporsi</th>
-              </tr>
-            </thead>
-            <tbody>${rankRows.join('')}</tbody>
-          </table>
-        </div>
-      </div>
-    </div>`;
+  var pwHeader = '<tr><th></th>';
+  for (var j = 0; j < nc; j++) pwHeader += '<th>C' + (j+1) + '</th>';
+  pwHeader += '</tr>';
 
-  area.innerHTML = html;
+  var pwRows = '';
+  for (var i = 0; i < nc; i++) {
+    pwRows += '<tr><th>C' + (i+1) + '</th>';
+    for (var j = 0; j < nc; j++) {
+      if (i === j) pwRows += '<td class="ahp-diagonal">1</td>';
+      else if (i < j) pwRows += '<td>' + ahpSelectHTML(i, j) + '</td>';
+      else pwRows += '<td class="ahp-reciprocal" id="ahp-r-' + i + '-' + j + '">1.0000</td>';
+    }
+    pwRows += '</tr>';
+  }
+
+  document.getElementById('ahp-pairwise-wrapper').innerHTML =
+    '<label class="form-label" style="margin-bottom:0.75rem;">' + ICON_TABLE + ' Matriks Perbandingan Berpasangan (Skala Saaty 1/9\u20139)</label>' +
+    '<p style="font-size:0.75rem;color:var(--text-muted);margin-bottom:1rem;">1 = sama penting | 3 = sedikit lebih penting | 5 = lebih penting | 7 = sangat lebih penting | 9 = mutlak lebih penting<br/>1/3\u20131/9 = kebalikannya (kriteria baris kurang penting dari kolom)</p>' +
+    '<div class="table-scroll-wrapper"><table class="ahp-pairwise-table"><thead>' + pwHeader + '</thead><tbody>' + pwRows + '</tbody></table></div>';
+
+  document.getElementById('ahp-consistency').innerHTML = '';
+
+  // Show AHP section, hide normal criteria section
+  document.getElementById('criteria-section').style.display = 'none';
+  document.getElementById('ahp-section').style.display = '';
+  document.getElementById('btn-to-step3').disabled = false;
+}
+
+function updateAHPMatrix(i, j) {
+  var val = parseFloat(document.getElementById('ahp-' + i + '-' + j).value) || 1;
+  state.ahpMatrix[i][j] = val;
+  state.ahpMatrix[j][i] = 1 / val;
+  document.getElementById('ahp-r-' + j + '-' + i).textContent = (1 / val).toFixed(4);
+}
+
+function collectAHPData() {
+  var nc = state.numCrit;
+  for (var j = 0; j < nc; j++) {
+    var name = document.getElementById('crit-name-' + j).value.trim();
+    if (!name) { alert('Nama kriteria C' + (j+1) + ' belum diisi.'); return false; }
+    state.criteria[j].name = name;
+  }
+
+  // Geometric mean method
+  var geoMeans = [];
+  for (var i = 0; i < nc; i++) {
+    var product = 1;
+    for (var j = 0; j < nc; j++) product *= state.ahpMatrix[i][j];
+    geoMeans[i] = Math.pow(product, 1 / nc);
+  }
+  var sumGeo = geoMeans.reduce(function(a,b){ return a+b; }, 0);
+  state.ahpWeights = geoMeans.map(function(g){ return g / sumGeo; });
+
+  for (var j = 0; j < nc; j++) state.criteria[j].weight = R4(state.ahpWeights[j]);
+
+  // Consistency ratio
+  var Aw = [];
+  for (var i = 0; i < nc; i++) {
+    var sum = 0;
+    for (var j = 0; j < nc; j++) sum += state.ahpMatrix[i][j] * state.ahpWeights[j];
+    Aw[i] = sum;
+  }
+  var lambdaMax = 0;
+  for (var i = 0; i < nc; i++) lambdaMax += Aw[i] / state.ahpWeights[i];
+  lambdaMax /= nc;
+  var CI = (lambdaMax - nc) / (nc - 1);
+  var RI = AHP_RI[nc - 1] || 1.59;
+  state.ahpCR = RI !== 0 ? CI / RI : 0;
+
+  var crOk = state.ahpCR < 0.1;
+  var bobotStr = '';
+  for (var j = 0; j < nc; j++) {
+    if (j > 0) bobotStr += ', ';
+    bobotStr += state.criteria[j].label + '=' + fmt(state.criteria[j].weight);
+  }
+  document.getElementById('ahp-consistency').innerHTML =
+    '<div class="ahp-cr-badge ' + (crOk ? 'ahp-cr-ok' : 'ahp-cr-fail') + '">' +
+    (crOk ? '\u2713' : '\u26A0') + ' CR = ' + state.ahpCR.toFixed(4) + ' ' + (crOk ? '(Konsisten, CR < 0.1)' : '(Tidak Konsisten! CR \u2265 0.1)') +
+    '</div><div style="margin-top:0.75rem;font-size:0.78rem;color:var(--text-secondary);">' +
+    '\u03BBmax = ' + lambdaMax.toFixed(4) + ' | CI = ' + CI.toFixed(4) + ' | RI = ' + RI + ' | Bobot: ' + bobotStr + '</div>';
+
+  if (!crOk) {
+    if (!confirm('Rasio konsistensi (CR) \u2265 0.1. Matriks perbandingan tidak konsisten. Lanjutkan tetap?')) return false;
+  }
+  return true;
+}
+
+function calculateAHP() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // SAW-like calculation with AHP-derived weights
+  var R = [];
+  for (var i = 0; i < na; i++) {
+    R[i] = [];
+    for (var j = 0; j < nc; j++) {
+      var x = mat[i][j];
+      if (crit[j].type === 'benefit') R[i][j] = colMax[j] !== 0 ? R4(x / colMax[j]) : 0;
+      else R[i][j] = x !== 0 ? R4(colMin[j] / x) : 0;
+    }
+  }
+
+  var V = [];
+  for (var i = 0; i < na; i++) {
+    var sum = 0;
+    for (var j = 0; j < nc; j++) sum += R4(R[i][j] * crit[j].weight);
+    V[i] = R4(sum);
+  }
+
+  var ranked = V.map(function(v,i){ return {alt:'A'+(i+1), score:v}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'AHP', 'Skor AHP tertinggi');
+
+  // Pairwise matrix display
+  var pwThs = ''; for (var j = 0; j < nc; j++) pwThs += '<th>' + crit[j].label + '</th>';
+  var pwTrs = '';
+  for (var i = 0; i < nc; i++) {
+    pwTrs += '<tr><th style="text-align:left">' + crit[i].label + ': ' + escapeHtml(crit[i].name) + '</th>';
+    for (var j = 0; j < nc; j++) pwTrs += '<td>' + fmt(state.ahpMatrix[i][j]) + '</td>';
+    pwTrs += '<td class="norm-value" style="color:var(--green-light);font-weight:700">' + fmt(crit[i].weight) + '</td></tr>';
+  }
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_TABLE + ' Langkah 1 \u2014 Matriks Perbandingan Berpasangan & Bobot AHP</div>' +
+    '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr><th></th>' + pwThs + '<th>Bobot (w)</th></tr></thead><tbody>' + pwTrs + '</tbody></table></div>' +
+    '<div style="margin-top:1rem" class="ahp-cr-badge ' + (state.ahpCR < 0.1 ? 'ahp-cr-ok' : 'ahp-cr-fail') + '">CR = ' + state.ahpCR.toFixed(4) + ' ' + (state.ahpCR < 0.1 ? '(Konsisten)' : '(Tidak Konsisten)') + '</div></div></div>';
+
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(R, crit, 'Langkah 3 \u2014 Matriks Normalisasi (R)', 'Benefit \u2192 r = x / max(x) &nbsp;|&nbsp; Cost \u2192 r = min(x) / x');
+
+  // Log
+  var logE = '';
+  for (var i = 0; i < na; i++) {
+    var parts = '';
+    for (var j = 0; j < nc; j++) {
+      if (j > 0) parts += ' + ';
+      parts += '<span class="val-r">' + fmt(R[i][j]) + '</span> \u00D7 <span class="val-w">' + fmt(crit[j].weight) + '</span>';
+    }
+    logE += '<div class="log-entry"><div class="log-alt">Alternatif A' + (i+1) + '</div>' +
+      '<div class="log-formula">V<sub>A' + (i+1) + '</sub> = ' + parts + '</div>' +
+      '<div class="log-result">= ' + fmt(V[i]) + '</div></div>';
+  }
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Langkah 4 \u2014 Log Detail Perhitungan</div>' +
+    '<div class="calc-log">' + logE + '</div></div></div>';
+
+  html += renderRanking(ranked, 'AHP');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   TOPSIS
+// =============================================================
+function calculateTOPSIS() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // Vector normalization
+  var sqrtSumSq = [];
+  for (var j = 0; j < nc; j++) {
+    var ss = 0; for (var i = 0; i < na; i++) ss += mat[i][j] * mat[i][j];
+    sqrtSumSq[j] = Math.sqrt(ss);
+  }
+
+  var R = [];
+  for (var i = 0; i < na; i++) { R[i] = []; for (var j = 0; j < nc; j++) R[i][j] = sqrtSumSq[j] !== 0 ? R4(mat[i][j] / sqrtSumSq[j]) : 0; }
+
+  // Weighted normalized
+  var Y = [];
+  for (var i = 0; i < na; i++) { Y[i] = []; for (var j = 0; j < nc; j++) Y[i][j] = R4(R[i][j] * crit[j].weight); }
+
+  // Ideal solutions
+  var Aplus = [], Aminus = [];
+  for (var j = 0; j < nc; j++) {
+    var col = []; for (var i = 0; i < na; i++) col.push(Y[i][j]);
+    if (crit[j].type === 'benefit') { Aplus[j] = Math.max.apply(null,col); Aminus[j] = Math.min.apply(null,col); }
+    else { Aplus[j] = Math.min.apply(null,col); Aminus[j] = Math.max.apply(null,col); }
+  }
+
+  // Distance
+  var Dplus = [], Dminus = [];
+  for (var i = 0; i < na; i++) {
+    var sp = 0, sm = 0;
+    for (var j = 0; j < nc; j++) { sp += Math.pow(Y[i][j] - Aplus[j], 2); sm += Math.pow(Y[i][j] - Aminus[j], 2); }
+    Dplus[i] = R4(Math.sqrt(sp)); Dminus[i] = R4(Math.sqrt(sm));
+  }
+
+  // Closeness
+  var C = [];
+  for (var i = 0; i < na; i++) C[i] = (Dplus[i] + Dminus[i]) !== 0 ? R4(Dminus[i] / (Dplus[i] + Dminus[i])) : 0;
+
+  var ranked = C.map(function(c,i){ return {alt:'A'+(i+1), score:c}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'TOPSIS', 'Kedekatan relatif (C) tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(R, crit, 'Langkah 2 \u2014 Matriks Normalisasi Vektor (R)', 'r<sub>ij</sub> = x<sub>ij</sub> / \u221A(\u03A3 x<sub>kj</sub>\u00B2)');
+  html += renderNormMatrix(Y, crit, 'Langkah 3 \u2014 Matriks Normalisasi Terbobot (Y)', 'y<sub>ij</sub> = w<sub>j</sub> \u00D7 r<sub>ij</sub>');
+
+  // A+ and A-
+  var apTds = '', amTds = '';
+  for (var j = 0; j < nc; j++) { apTds += '<td class="norm-value" style="color:var(--green-light)">' + fmt(Aplus[j]) + '</td>'; amTds += '<td class="norm-value" style="color:var(--red)">' + fmt(Aminus[j]) + '</td>'; }
+  var idealThs = ''; for (var j = 0; j < nc; j++) idealThs += '<th>' + crit[j].label + '</th>';
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_PLUS + ' Langkah 4 \u2014 Solusi Ideal Positif (A\u207A) & Negatif (A\u207B)</div>' +
+    '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr><th></th>' + idealThs + '</tr></thead><tbody>' +
+    '<tr><td style="font-weight:700;color:var(--green-light)">A\u207A</td>' + apTds + '</tr>' +
+    '<tr><td style="font-weight:700;color:var(--red)">A\u207B</td>' + amTds + '</tr></tbody></table></div></div></div>';
+
+  // Distance & Closeness
+  var distRows = '';
+  for (var i = 0; i < na; i++) {
+    distRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td><td>' + fmt(Dplus[i]) + '</td><td>' + fmt(Dminus[i]) + '</td><td class="norm-value" style="color:var(--green-light);font-weight:700">' + fmt(C[i]) + '</td></tr>';
+  }
+  html += renderGenericTable('Langkah 5 \u2014 Jarak & Kedekatan Relatif', ICON_CALC, ['Alternatif', 'D\u207A', 'D\u207B', 'C (Kedekatan)'], distRows);
+  html += renderRanking(ranked, 'TOPSIS');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   MOORA
+// =============================================================
+function calculateMOORA() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // Vector normalization
+  var sqrtSumSq = [];
+  for (var j = 0; j < nc; j++) {
+    var ss = 0; for (var i = 0; i < na; i++) ss += mat[i][j] * mat[i][j];
+    sqrtSumSq[j] = Math.sqrt(ss);
+  }
+  var R = [];
+  for (var i = 0; i < na; i++) { R[i] = []; for (var j = 0; j < nc; j++) R[i][j] = sqrtSumSq[j] !== 0 ? R4(mat[i][j] / sqrtSumSq[j]) : 0; }
+
+  // Weighted
+  var W = [];
+  for (var i = 0; i < na; i++) { W[i] = []; for (var j = 0; j < nc; j++) W[i][j] = R4(R[i][j] * crit[j].weight); }
+
+  // Yi = benefit - cost
+  var Yi = [];
+  for (var i = 0; i < na; i++) {
+    var ben = 0, cos = 0;
+    for (var j = 0; j < nc; j++) { if (crit[j].type === 'benefit') ben += W[i][j]; else cos += W[i][j]; }
+    Yi[i] = R4(ben - cos);
+  }
+
+  var ranked = Yi.map(function(y,i){ return {alt:'A'+(i+1), score:y}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'MOORA', 'Nilai Yi tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(R, crit, 'Langkah 2 \u2014 Matriks Normalisasi (R)', 'r<sub>ij</sub> = x<sub>ij</sub> / \u221A(\u03A3 x<sub>kj</sub>\u00B2)');
+  html += renderNormMatrix(W, crit, 'Langkah 3 \u2014 Matriks Normalisasi Terbobot', 'w<sub>ij</sub> = w<sub>j</sub> \u00D7 r<sub>ij</sub>');
+
+  // Yi table
+  var yRows = '';
+  for (var i = 0; i < na; i++) {
+    var ben = 0, cos = 0;
+    for (var j = 0; j < nc; j++) { if (crit[j].type === 'benefit') ben += W[i][j]; else cos += W[i][j]; }
+    yRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>' +
+      '<td style="color:var(--green-light)">' + fmt(R4(ben)) + '</td>' +
+      '<td style="color:var(--red)">' + fmt(R4(cos)) + '</td>' +
+      '<td class="norm-value" style="font-weight:700">' + fmt(Yi[i]) + '</td></tr>';
+  }
+  html += renderGenericTable('Langkah 4 \u2014 Nilai Optimasi (Yi = Max - Min)', ICON_CALC, ['Alternatif', '\u03A3 Benefit', '\u03A3 Cost', 'Yi'], yRows);
+  html += renderRanking(ranked, 'MOORA');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   VIKOR
+// =============================================================
+function calculateVIKOR() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+  var v = state.vikorV;
+
+  // f* and f-
+  var fStar = [], fMinus = [];
+  for (var j = 0; j < nc; j++) {
+    var col = []; for (var i = 0; i < na; i++) col.push(mat[i][j]);
+    if (crit[j].type === 'benefit') { fStar[j] = Math.max.apply(null,col); fMinus[j] = Math.min.apply(null,col); }
+    else { fStar[j] = Math.min.apply(null,col); fMinus[j] = Math.max.apply(null,col); }
+  }
+
+  // S and R
+  var S = [], Ri = [];
+  for (var i = 0; i < na; i++) {
+    var si = 0, ri = 0;
+    for (var j = 0; j < nc; j++) {
+      var diff = fStar[j] - fMinus[j];
+      var val = diff !== 0 ? R4(crit[j].weight * Math.abs(fStar[j] - mat[i][j]) / Math.abs(diff)) : 0;
+      si += val; ri = Math.max(ri, val);
+    }
+    S[i] = R4(si); Ri[i] = R4(ri);
+  }
+
+  var Sstar = Math.min.apply(null,S), Sminus = Math.max.apply(null,S);
+  var Rstar = Math.min.apply(null,Ri), Rminus = Math.max.apply(null,Ri);
+
+  // Q
+  var Q = [];
+  for (var i = 0; i < na; i++) {
+    var sN = (Sminus - Sstar) !== 0 ? (S[i] - Sstar) / (Sminus - Sstar) : 0;
+    var rN = (Rminus - Rstar) !== 0 ? (Ri[i] - Rstar) / (Rminus - Rstar) : 0;
+    Q[i] = R4(v * sN + (1 - v) * rN);
+  }
+
+  // Rank ascending (lowest Q = best)
+  var ranked = Q.map(function(q,i){ return {alt:'A'+(i+1), score:q}; }).sort(function(a,b){ return a.score - b.score; });
+
+  var html = renderBanner(ranked[0], 'VIKOR', 'Nilai Q terendah (terbaik)');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+
+  // S, R, Q table
+  var srqRows = '';
+  for (var i = 0; i < na; i++) {
+    srqRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td><td>' + fmt(S[i]) + '</td><td>' + fmt(Ri[i]) + '</td><td class="norm-value" style="font-weight:700">' + fmt(Q[i]) + '</td></tr>';
+  }
+  html += renderGenericTable('Langkah 2 \u2014 Nilai S, R, dan Q', ICON_CHART, ['Alternatif', 'S<sub>i</sub>', 'R<sub>i</sub>', 'Q<sub>i</sub>'], srqRows);
+
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Parameter</div>' +
+    '<p style="font-size:0.82rem;color:var(--text-secondary);">v = ' + v + ' | S* = ' + fmt(Sstar) + ' | S\u207B = ' + fmt(Sminus) + ' | R* = ' + fmt(Rstar) + ' | R\u207B = ' + fmt(Rminus) + '</p>' +
+    '<p style="font-size:0.78rem;color:var(--text-muted);margin-top:0.5rem;">Q<sub>i</sub> = v \u00D7 (S<sub>i</sub> - S*) / (S\u207B - S*) + (1-v) \u00D7 (R<sub>i</sub> - R*) / (R\u207B - R*)</p></div></div>';
+
+  // Compromise conditions check (Opricovic & Tzeng)
+  var DQ = na > 2 ? R4(1 / (na - 1)) : 0;
+  var condC1 = ranked.length >= 2 ? (ranked[1].score - ranked[0].score) >= DQ - 0.0001 : true;
+  var bestSIdx = 0, bestRIdx = 0;
+  for (var i = 1; i < na; i++) { if (S[i] < S[bestSIdx]) bestSIdx = i; if (Ri[i] < Ri[bestRIdx]) bestRIdx = i; }
+  var rankedBestIdx = parseInt(ranked[0].alt.substring(1)) - 1;
+  var condC2 = rankedBestIdx === bestSIdx || rankedBestIdx === bestRIdx;
+  var diffQ = ranked.length >= 2 ? R4(ranked[1].score - ranked[0].score) : 0;
+
+  var compHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Uji Solusi Kompromi (Compromise Conditions)</div>' +
+    '<div style="display:flex;flex-direction:column;gap:0.75rem;">' +
+    '<div style="font-size:0.82rem;"><span style="color:' + (condC1 ? 'var(--green-light)' : 'var(--amber-light)') + ';font-weight:700;">' + (condC1 ? '\u2713' : '\u2717') + '</span> <strong>C1 \u2014 Acceptable Advantage:</strong> Q(' + (ranked.length >= 2 ? ranked[1].alt : '-') + ') - Q(' + ranked[0].alt + ') = ' + fmt(diffQ) + (condC1 ? ' \u2265 ' : ' < ') + fmt(DQ) + ' (DQ = 1/(n-1) = 1/' + (na-1) + ')</div>' +
+    '<div style="font-size:0.82rem;"><span style="color:' + (condC2 ? 'var(--green-light)' : 'var(--amber-light)') + ';font-weight:700;">' + (condC2 ? '\u2713' : '\u2717') + '</span> <strong>C2 \u2014 Acceptable Stability:</strong> ' + ranked[0].alt + (condC2 ? ' juga terbaik di S atau R \u2713' : ' TIDAK terbaik di S maupun R') + '</div>';
+  if (condC1 && condC2) {
+    compHtml += '<div style="font-size:0.82rem;padding:0.6rem 0.85rem;background:rgba(52,211,153,0.1);border-radius:8px;border-left:3px solid var(--green);color:var(--green-light);font-weight:600;">\u2713 Kedua kondisi terpenuhi \u2014 ' + ranked[0].alt + ' adalah solusi kompromi tunggal.</div>';
+  } else {
+    var compSet = ranked[0].alt;
+    if (ranked.length >= 2) compSet += ' dan ' + ranked[1].alt;
+    compHtml += '<div style="font-size:0.82rem;padding:0.6rem 0.85rem;background:rgba(251,191,36,0.1);border-radius:8px;border-left:3px solid var(--amber);color:var(--amber-light);font-weight:600;">\u26A0 Tidak semua kondisi terpenuhi \u2014 ' + compSet + ' merupakan himpunan solusi kompromi.</div>';
+  }
+  compHtml += '</div></div></div>';
+  html += compHtml;
+
+  html += renderRankingAsc(ranked, 'VIKOR', 'Q');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   PROMETHEE
+// =============================================================
+function calculatePROMETHEE() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // Preference function (Type I: Usual or Type III: V-Shape)
+  var rangeJ = [];
+  for (var jj = 0; jj < nc; jj++) rangeJ[jj] = colMax[jj] - colMin[jj];
+
+  function pref(a, b, j) {
+    var d;
+    if (crit[j].type === 'benefit') d = mat[a][j] - mat[b][j];
+    else d = mat[b][j] - mat[a][j];
+    if (d <= 0) return 0;
+    if (state.prometheeType === 'vshape') {
+      var p = rangeJ[j];
+      if (p === 0) return 1;
+      return d >= p ? 1 : R4(d / p);
+    }
+    return 1; // Type I: Usual
+  }
+
+  // Aggregated preference index
+  var pi = [];
+  for (var a = 0; a < na; a++) { pi[a] = []; for (var b = 0; b < na; b++) pi[a][b] = 0; }
+  for (var a = 0; a < na; a++) {
+    for (var b = 0; b < na; b++) {
+      if (a === b) continue;
+      var sum = 0;
+      for (var j = 0; j < nc; j++) sum += crit[j].weight * pref(a, b, j);
+      pi[a][b] = R4(sum);
+    }
+  }
+
+  // Flows
+  var phiPlus = [], phiMinus = [], phiNet = [];
+  for (var a = 0; a < na; a++) {
+    var entering = 0, leaving = 0;
+    for (var b = 0; b < na; b++) { if (a === b) continue; leaving += pi[a][b]; entering += pi[b][a]; }
+    phiPlus[a] = R4(leaving / (na - 1));
+    phiMinus[a] = R4(entering / (na - 1));
+    phiNet[a] = R4(phiPlus[a] - phiMinus[a]);
+  }
+
+  var ranked = phiNet.map(function(p,i){ return {alt:'A'+(i+1), score:p}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'PROMETHEE', 'Net Flow (\u03C6) tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+
+  // Preference type info
+  var prefLabel = state.prometheeType === 'vshape' ? 'Type III \u2014 V-Shape (Linear), p = range tiap kriteria' : 'Type I \u2014 Usual (Biner)';
+  var prefFormula = state.prometheeType === 'vshape'
+    ? 'P(d) = 0 jika d \u2264 0 &nbsp;|&nbsp; P(d) = d/p jika 0 &lt; d &lt; p &nbsp;|&nbsp; P(d) = 1 jika d \u2265 p'
+    : 'P(d) = 0 jika d \u2264 0 &nbsp;|&nbsp; P(d) = 1 jika d &gt; 0';
+  html += '<div class="result-section"><div class="result-card" style="padding:1rem 1.25rem;">' +
+    '<p style="font-size:0.82rem;color:var(--text-secondary);">Fungsi Preferensi: <strong style="color:var(--cyan-light)">' + prefLabel + '</strong></p>' +
+    '<p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.5rem;font-family:var(--font-mono);">' + prefFormula + '</p></div></div>';
+
+  // Preference index matrix
+  var piHeaders = [''];
+  for (var i = 0; i < na; i++) piHeaders.push('A' + (i+1));
+  var piRows = '';
+  for (var a = 0; a < na; a++) {
+    piRows += '<tr><td><span class="label-alt">A' + (a+1) + '</span></td>';
+    for (var b = 0; b < na; b++) piRows += a === b ? '<td class="ahp-diagonal">-</td>' : '<td>' + fmt(pi[a][b]) + '</td>';
+    piRows += '</tr>';
+  }
+  html += renderGenericTable('Langkah 2 \u2014 Matriks Indeks Preferensi Agregat (\u03C0)', ICON_TABLE, piHeaders, piRows);
+
+  // Flow table
+  var flowRows = '';
+  for (var i = 0; i < na; i++) {
+    flowRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>' +
+      '<td style="color:var(--green-light)">' + fmt(phiPlus[i]) + '</td>' +
+      '<td style="color:var(--red)">' + fmt(phiMinus[i]) + '</td>' +
+      '<td class="norm-value" style="font-weight:700">' + fmt(phiNet[i]) + '</td></tr>';
+  }
+  html += renderGenericTable('Langkah 3 \u2014 Leaving Flow (\u03C6\u207A), Entering Flow (\u03C6\u207B), Net Flow (\u03C6)', ICON_CALC, ['Alternatif', '\u03C6\u207A (Leaving)', '\u03C6\u207B (Entering)', '\u03C6 (Net)'], flowRows);
+
+  html += renderRanking(ranked, 'PROMETHEE');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   ELECTRE
+// =============================================================
+function calculateELECTRE() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // Vector normalization
+  var sqrtSumSq = [];
+  for (var j = 0; j < nc; j++) { var ss = 0; for (var i = 0; i < na; i++) ss += mat[i][j] * mat[i][j]; sqrtSumSq[j] = Math.sqrt(ss); }
+
+  var R = [];
+  for (var i = 0; i < na; i++) { R[i] = []; for (var j = 0; j < nc; j++) R[i][j] = sqrtSumSq[j] !== 0 ? R4(mat[i][j] / sqrtSumSq[j]) : 0; }
+
+  // Weighted normalized
+  var V = [];
+  for (var i = 0; i < na; i++) { V[i] = []; for (var j = 0; j < nc; j++) V[i][j] = R4(R[i][j] * crit[j].weight); }
+
+  // Concordance and Discordance
+  var concordance = [], discordance = [];
+  for (var k = 0; k < na; k++) { concordance[k] = []; discordance[k] = []; for (var l = 0; l < na; l++) { concordance[k][l] = 0; discordance[k][l] = 0; } }
+
+  for (var k = 0; k < na; k++) {
+    for (var l = 0; l < na; l++) {
+      if (k === l) continue;
+      var cS = 0;
+      for (var j = 0; j < nc; j++) {
+        if (crit[j].type === 'benefit') { if (V[k][j] >= V[l][j]) cS += crit[j].weight; }
+        else { if (V[k][j] <= V[l][j]) cS += crit[j].weight; }
+      }
+      concordance[k][l] = R4(cS);
+
+      var maxAll = 0, maxD = 0;
+      for (var j = 0; j < nc; j++) {
+        var diff = Math.abs(V[k][j] - V[l][j]);
+        maxAll = Math.max(maxAll, diff);
+        if (crit[j].type === 'benefit') { if (V[k][j] < V[l][j]) maxD = Math.max(maxD, diff); }
+        else { if (V[k][j] > V[l][j]) maxD = Math.max(maxD, diff); }
+      }
+      discordance[k][l] = maxAll !== 0 ? R4(maxD / maxAll) : 0;
+    }
+  }
+
+  // Thresholds
+  var cSumT = 0, dSumT = 0, count = 0;
+  for (var k = 0; k < na; k++) for (var l = 0; l < na; l++) { if (k === l) continue; cSumT += concordance[k][l]; dSumT += discordance[k][l]; count++; }
+  var cThreshold = R4(cSumT / count);
+  var dThreshold = R4(dSumT / count);
+
+  // Aggregate dominance
+  var E = [];
+  for (var k = 0; k < na; k++) { E[k] = []; for (var l = 0; l < na; l++) E[k][l] = 0; }
+  for (var k = 0; k < na; k++) for (var l = 0; l < na; l++) {
+    if (k === l) continue;
+    if (concordance[k][l] >= cThreshold && discordance[k][l] <= dThreshold) E[k][l] = 1;
+  }
+
+  var scores = E.map(function(row){ return row.reduce(function(a,b){ return a+b; }, 0); });
+  var ranked = scores.map(function(s,i){ return {alt:'A'+(i+1), score:s}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'ELECTRE', 'Dominasi outranking tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(R, crit, 'Langkah 2 \u2014 Matriks Normalisasi (R)', 'r<sub>ij</sub> = x<sub>ij</sub> / \u221A(\u03A3 x<sub>kj</sub>\u00B2)');
+  html += renderNormMatrix(V, crit, 'Langkah 3 \u2014 Matriks Normalisasi Terbobot (V)', 'v<sub>ij</sub> = w<sub>j</sub> \u00D7 r<sub>ij</sub>');
+
+  // Concordance matrix
+  var cMHeaders = [''];
+  for (var i = 0; i < na; i++) cMHeaders.push('A' + (i+1));
+  var cMRows = '';
+  for (var k = 0; k < na; k++) {
+    cMRows += '<tr><td><span class="label-alt">A' + (k+1) + '</span></td>';
+    for (var l = 0; l < na; l++) cMRows += k === l ? '<td class="ahp-diagonal">-</td>' : '<td>' + fmt(concordance[k][l]) + '</td>';
+    cMRows += '</tr>';
+  }
+  html += renderGenericTable('Langkah 4 \u2014 Matriks Concordance (threshold = ' + fmt(cThreshold) + ')', ICON_TABLE, cMHeaders, cMRows);
+
+  // Discordance matrix
+  var dMRows = '';
+  for (var k = 0; k < na; k++) {
+    dMRows += '<tr><td><span class="label-alt">A' + (k+1) + '</span></td>';
+    for (var l = 0; l < na; l++) dMRows += k === l ? '<td class="ahp-diagonal">-</td>' : '<td>' + fmt(discordance[k][l]) + '</td>';
+    dMRows += '</tr>';
+  }
+  html += renderGenericTable('Langkah 5 \u2014 Matriks Discordance (threshold = ' + fmt(dThreshold) + ')', ICON_TABLE, cMHeaders, dMRows);
+
+  // Aggregate dominance matrix
+  var eHeaders = [''];
+  for (var i = 0; i < na; i++) eHeaders.push('A' + (i+1));
+  eHeaders.push('\u03A3 Dominasi');
+  var eMRows = '';
+  for (var k = 0; k < na; k++) {
+    eMRows += '<tr><td><span class="label-alt">A' + (k+1) + '</span></td>';
+    for (var l = 0; l < na; l++) eMRows += k === l ? '<td class="ahp-diagonal">-</td>' : '<td style="color:' + (E[k][l] ? 'var(--green-light)' : 'var(--text-muted)') + ';font-weight:' + (E[k][l] ? '700' : '400') + '">' + E[k][l] + '</td>';
+    eMRows += '<td class="norm-value" style="font-weight:700">' + scores[k] + '</td></tr>';
+  }
+  html += renderGenericTable('Langkah 6 \u2014 Matriks Dominasi Agregat (E)', ICON_CALC, eHeaders, eMRows);
+
+  html += renderRanking(ranked, 'ELECTRE');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   WASPAS
+// =============================================================
+function calculateWASPAS() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+  var lambda = state.waspasLambda;
+
+  // SAW-style normalization
+  var R = [];
+  for (var i = 0; i < na; i++) {
+    R[i] = [];
+    for (var j = 0; j < nc; j++) {
+      var x = mat[i][j];
+      if (crit[j].type === 'benefit') R[i][j] = colMax[j] !== 0 ? R4(x / colMax[j]) : 0;
+      else R[i][j] = x !== 0 ? R4(colMin[j] / x) : 0;
+    }
+  }
+
+  // WSM
+  var Q1 = [];
+  for (var i = 0; i < na; i++) { var sum = 0; for (var j = 0; j < nc; j++) sum += R4(R[i][j] * crit[j].weight); Q1[i] = R4(sum); }
+
+  // WPM
+  var Q2 = [];
+  for (var i = 0; i < na; i++) { var product = 1; for (var j = 0; j < nc; j++) product *= Math.pow(R[i][j], crit[j].weight); Q2[i] = R4(product); }
+
+  // WASPAS
+  var Q = [];
+  for (var i = 0; i < na; i++) Q[i] = R4(lambda * Q1[i] + (1 - lambda) * Q2[i]);
+
+  var ranked = Q.map(function(q,i){ return {alt:'A'+(i+1), score:q}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'WASPAS', 'Nilai Q tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(R, crit, 'Langkah 2 \u2014 Matriks Normalisasi (R)', 'Benefit \u2192 r = x / max(x) &nbsp;|&nbsp; Cost \u2192 r = min(x) / x');
+
+  // Q1, Q2, Q table
+  var qRows = '';
+  for (var i = 0; i < na; i++) {
+    qRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>' +
+      '<td>' + fmt(Q1[i]) + '</td><td>' + fmt(Q2[i]) + '</td>' +
+      '<td class="norm-value" style="font-weight:700">' + fmt(Q[i]) + '</td></tr>';
+  }
+  html += renderGenericTable('Langkah 3 \u2014 WSM (Q\u00B9), WPM (Q\u00B2), WASPAS (Q) | \u03BB = ' + lambda, ICON_CALC, ['Alternatif', 'Q\u00B9 (WSM)', 'Q\u00B2 (WPM)', 'Q (\u03BB=' + lambda + ')'], qRows);
+
+  html += '<div class="result-section"><div class="result-card" style="padding:1rem 1.25rem;">' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);">Q<sub>i</sub> = \u03BB \u00D7 Q\u00B9<sub>i</sub> + (1 - \u03BB) \u00D7 Q\u00B2<sub>i</sub> = ' + lambda + ' \u00D7 Q\u00B9 + ' + (1 - lambda).toFixed(1) + ' \u00D7 Q\u00B2</p></div></div>';
+
+  html += renderRanking(ranked, 'WASPAS');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// =============================================================
+//   SMART
+// =============================================================
+function calculateSMART() {
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
+
+  // Utility
+  var U = [];
+  for (var i = 0; i < na; i++) {
+    U[i] = [];
+    for (var j = 0; j < nc; j++) {
+      var range = colMax[j] - colMin[j];
+      if (range === 0) { U[i][j] = 1; continue; }
+      if (crit[j].type === 'benefit') U[i][j] = R4((mat[i][j] - colMin[j]) / range);
+      else U[i][j] = R4((colMax[j] - mat[i][j]) / range);
+    }
+  }
+
+  // Score
+  var V = [];
+  for (var i = 0; i < na; i++) {
+    var sum = 0;
+    for (var j = 0; j < nc; j++) sum += R4(U[i][j] * crit[j].weight);
+    V[i] = R4(sum);
+  }
+
+  var ranked = V.map(function(v,i){ return {alt:'A'+(i+1), score:v}; }).sort(function(a,b){ return b.score - a.score; });
+
+  var html = renderBanner(ranked[0], 'SMART', 'Nilai utilitas tertinggi');
+  html += renderOriginalMatrix(mat, crit, colMax, colMin);
+  html += renderNormMatrix(U, crit, 'Langkah 2 \u2014 Matriks Utilitas (U)', 'Benefit \u2192 u = (x - min) / (max - min) &nbsp;|&nbsp; Cost \u2192 u = (max - x) / (max - min)');
+
+  // Log
+  var logE = '';
+  for (var i = 0; i < na; i++) {
+    var parts = '';
+    for (var j = 0; j < nc; j++) {
+      if (j > 0) parts += ' + ';
+      parts += '<span class="val-r">' + fmt(U[i][j]) + '</span> \u00D7 <span class="val-w">' + fmt(crit[j].weight) + '</span>';
+    }
+    logE += '<div class="log-entry"><div class="log-alt">Alternatif A' + (i+1) + '</div>' +
+      '<div class="log-formula">V<sub>A' + (i+1) + '</sub> = ' + parts + '</div>' +
+      '<div class="log-result">= ' + fmt(V[i]) + '</div></div>';
+  }
+  html += '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Langkah 3 \u2014 Log Detail Perhitungan</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">V<sub>i</sub> = \u03A3 (u<sub>ij</sub> \u00D7 w<sub>j</sub>)</code></p>' +
+    '<div class="calc-log">' + logE + '</div></div></div>';
+
+  html += renderRanking(ranked, 'SMART');
+  document.getElementById('results-area').innerHTML = html;
+}
+
+
+// ===== METHOD-SPECIFIC PARAMS UI =====
+function setupMethodParams() {
+  var paramsDiv = document.getElementById('method-params');
+  if (!paramsDiv) return;
+
+  if (METHOD.id === 'vikor') {
+    paramsDiv.style.display = '';
+    paramsDiv.innerHTML =
+      '<div class="form-group" style="margin-bottom:1.5rem;">' +
+        '<label class="form-label">' + ICON_PLUS + ' Parameter v (bobot strategi mayoritas)</label>' +
+        '<div style="display:flex;align-items:center;gap:1rem;">' +
+          '<input type="range" id="vikor-v" min="0" max="1" step="0.1" value="' + state.vikorV + '" oninput="state.vikorV=parseFloat(this.value);document.getElementById(\'vikor-v-val\').textContent=this.value" style="flex:1" />' +
+          '<span id="vikor-v-val" style="font-family:var(--font-mono);font-weight:600;color:var(--cyan-light);min-width:2rem">' + state.vikorV + '</span>' +
+        '</div>' +
+        '<span class="form-hint">v=0.5 \u2192 kompromi seimbang, v=1 \u2192 mayoritas rule, v=0 \u2192 veto</span>' +
+      '</div>';
+  } else if (METHOD.id === 'waspas') {
+    paramsDiv.style.display = '';
+    paramsDiv.innerHTML =
+      '<div class="form-group" style="margin-bottom:1.5rem;">' +
+        '<label class="form-label">' + ICON_PLUS + ' Parameter \u03BB (lambda \u2014 bobot WSM vs WPM)</label>' +
+        '<div style="display:flex;align-items:center;gap:1rem;">' +
+          '<input type="range" id="waspas-lambda" min="0" max="1" step="0.1" value="' + state.waspasLambda + '" oninput="state.waspasLambda=parseFloat(this.value);document.getElementById(\'waspas-lambda-val\').textContent=this.value" style="flex:1" />' +
+          '<span id="waspas-lambda-val" style="font-family:var(--font-mono);font-weight:600;color:var(--cyan-light);min-width:2rem">' + state.waspasLambda + '</span>' +
+        '</div>' +
+        '<span class="form-hint">\u03BB=0 \u2192 murni WPM, \u03BB=0.5 \u2192 seimbang, \u03BB=1 \u2192 murni WSM</span>' +
+      '</div>';
+  } else if (METHOD.id === 'promethee') {
+    paramsDiv.style.display = '';
+    paramsDiv.innerHTML =
+      '<div class="form-group" style="margin-bottom:1.5rem;">' +
+        '<label class="form-label">' + ICON_PLUS + ' Fungsi Preferensi PROMETHEE</label>' +
+        '<div class="type-toggle" style="display:flex;width:100%;border-radius:var(--radius-md);">' +
+          '<button class="type-btn' + (state.prometheeType === 'usual' ? ' active-benefit' : '') + '" id="prom-usual" onclick="setPrometheeType(\'usual\')" type="button" style="flex:1;padding:0.8rem;text-align:left;">Type I \u2014 Usual<br/><span style="font-size:0.65rem;font-weight:400;opacity:0.8;">P(d) = 0 jika d \u2264 0, 1 jika d > 0 (biner)</span></button>' +
+          '<button class="type-btn' + (state.prometheeType === 'vshape' ? ' active-benefit' : '') + '" id="prom-vshape" onclick="setPrometheeType(\'vshape\')" type="button" style="flex:1;padding:0.8rem;text-align:left;">Type III \u2014 V-Shape (Linear)<br/><span style="font-size:0.65rem;font-weight:400;opacity:0.8;">P(d) = d/p, preferensi proporsional terhadap selisih</span></button>' +
+        '</div>' +
+      '</div>';
+  } else {
+    paramsDiv.style.display = 'none';
+    paramsDiv.innerHTML = '';
+  }
 }
 
 // ===== RESET =====
 function resetApp() {
-  state = { numAlt: 3, numCrit: 3, currentStep: 1, criteria: [], matrix: [] };
+  state = { numAlt:3, numCrit:3, currentStep:1, criteria:[], matrix:[], precisionMode:'manual', ahpMatrix:[], ahpWeights:[], ahpCR:0, vikorV:0.5, waspasLambda:0.5, prometheeType:'usual' };
   document.getElementById('num-alternatives').value = 3;
   document.getElementById('num-criteria').value = 3;
   updateConfigPreview();
@@ -801,21 +1376,35 @@ function resetApp() {
   document.getElementById('results-area').innerHTML = '';
 }
 
-// ===== UTILITY =====
-function escapeHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 // ===== INIT =====
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', function() {
+  // Configure page for selected method
+  var titleEl = document.getElementById('page-title');
+  if (titleEl) titleEl.textContent = 'SPK-' + METHOD.name + ' | ' + METHOD.fullName;
+
+  var headerName = document.getElementById('header-method-name');
+  if (headerName) headerName.textContent = 'SPK-' + METHOD.name;
+
+  var headerFull = document.getElementById('header-method-full');
+  if (headerFull) headerFull.textContent = METHOD.fullName;
+
+  var step1Desc = document.getElementById('step1-desc');
+  if (step1Desc) step1Desc.textContent = METHOD.desc;
+
+  var btnText = document.getElementById('btn-calc-text');
+  if (btnText) btnText.textContent = METHOD.btnText;
+
+  if (METHOD.useAHP) {
+    var s2t = document.getElementById('step2-title');
+    if (s2t) s2t.textContent = 'Perbandingan Berpasangan (AHP)';
+    var s2d = document.getElementById('step2-desc');
+    if (s2d) s2d.textContent = 'Isi nama kriteria dan matriks perbandingan berpasangan menggunakan skala Saaty (1-9).';
+  }
+
+  setupMethodParams();
   updateConfigPreview();
 
-  // Listen for config number changes
-  ['num-alternatives', 'num-criteria'].forEach(id => {
+  ['num-alternatives', 'num-criteria'].forEach(function(id) {
     document.getElementById(id).addEventListener('input', updateConfigPreview);
     document.getElementById(id).addEventListener('change', updateConfigPreview);
   });
