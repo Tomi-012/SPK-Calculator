@@ -4,11 +4,15 @@
  * -------------------------------------------------------
  * Fitur:
  *  - 4 langkah UI wizardstep
- *  - Auto-detect Cost/Benefit berdasarkan nama kriteria
+ *  - Auto-detect Cost/Benefit menggunakan Gemini AI API
  *  - Validasi total bobot = 1.0000
  *  - Perhitungan SAW lengkap dengan log detail
  *  - Tampilan ranking akhir dengan pemenang
  */
+
+// ===== GEMINI API CONFIG =====
+const GEMINI_API_KEY = 'AIzaSyCAGsLjlxhHMmXMoST_7GEbIxx3W5uPeqc';
+const GEMINI_API_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
 
 // ===== STATE =====
 let state = {
@@ -20,6 +24,12 @@ let state = {
   precisionMode: 'manual'
 };
 
+// Cache for detected types to avoid repeated API calls
+const typeDetectionCache = {};
+
+// Debounce timer for API calls
+let debounceTimer = null;
+
 // ===== PRECISION MODE =====
 function setPrecision(mode) {
   state.precisionMode = mode;
@@ -27,29 +37,100 @@ function setPrecision(mode) {
   document.getElementById('prec-max').className = 'type-btn' + (mode === 'max' ? ' active-benefit' : '');
 }
 
-// ===== KEYWORDS AUTO-DETECT =====
-const COST_KEYWORDS = [
-  'harga', 'biaya', 'jarak', 'waktu', 'pengeluaran', 'ongkos', 'tarif',
-  'kerusakan', 'rugi', 'kerugian', 'hutang', 'kredit', 'cacat',
-  'risiko', 'resiko', 'susut', 'penyusutan', 'kriminalitas', 'macet',
-  'kemacetan', 'bunga', 'pajak', 'denda', 'kekurangan', 'keluhan',
-  'komplain', 'keterlambatan', 'lambat', 'cicilan'
-];
+// ===== GEMINI API DETECTION =====
+async function detectTypeWithGemini(name) {
+  // Check cache first
+  const cacheKey = name.toLowerCase().trim();
+  if (typeDetectionCache[cacheKey]) {
+    return typeDetectionCache[cacheKey];
+  }
 
-const BENEFIT_KEYWORDS = [
-  'kualitas', 'kapasitas', 'layanan', 'stok', 'nilai', 'skor', 'performa', 
-  'rating', 'kecepatan', 'kepuasan', 'laba', 'keuntungan', 'untung', 
-  'pendapatan', 'penghasilan', 'gaji', 'fasilitas', 'pengalaman', 
-  'garansi', 'prestasi', 'keamanan', 'kenyamanan', 'omset', 'omzet', 
-  'keindahan', 'estetika', 'ketahanan', 'awet', 'akreditasi', 'kesehatan', 
-  'reputasi', 'kepercayaan', 'bonus', 'diskon', 'potongan'
-];
+  try {
+    const prompt = `Kamu adalah ahli dalam metode SAW (Simple Additive Weighting) untuk sistem pendukung keputusan.
 
-function detectType(name) {
+Tugas: Tentukan apakah kriteria berikut adalah "cost" atau "benefit".
+
+Definisi:
+- COST: Kriteria yang nilainya lebih kecil lebih baik (misal: harga, biaya, jarak, waktu, risiko)
+- BENEFIT: Kriteria yang nilainya lebih besar lebih baik (misal: kualitas, kecepatan, kepuasan, keamanan)
+
+Nama kriteria: "${name}"
+
+Jawab HANYA dengan satu kata: "cost" atau "benefit". Jangan ada penjelasan lain.`;
+
+    const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: prompt
+          }]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          maxOutputTokens: 10,
+        }
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`API Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const resultText = data.candidates?.[0]?.content?.parts?.[0]?.text?.toLowerCase().trim() || '';
+    
+    // Parse result
+    let detectedType = 'benefit'; // default
+    if (resultText.includes('cost')) {
+      detectedType = 'cost';
+    } else if (resultText.includes('benefit')) {
+      detectedType = 'benefit';
+    }
+
+    // Cache the result
+    typeDetectionCache[cacheKey] = detectedType;
+    
+    return detectedType;
+  } catch (error) {
+    console.warn('Gemini API error, using fallback detection:', error.message);
+    // Fallback to simple keyword detection
+    return detectTypeFallback(name);
+  }
+}
+
+// ===== FALLBACK DETECTION (when API fails) =====
+function detectTypeFallback(name) {
   const lower = name.toLowerCase();
-  if (COST_KEYWORDS.some(k => lower.includes(k))) return 'cost';
-  if (BENEFIT_KEYWORDS.some(k => lower.includes(k))) return 'benefit';
+  
+  const costKeywords = [
+    'harga', 'biaya', 'jarak', 'waktu', 'pengeluaran', 'ongkos', 'tarif',
+    'kerusakan', 'rugi', 'kerugian', 'hutang', 'kredit', 'cacat',
+    'risiko', 'resiko', 'susut', 'penyusutan', 'kriminalitas', 'macet',
+    'kemacetan', 'bunga', 'pajak', 'denda', 'kekurangan', 'keluhan',
+    'komplain', 'keterlambatan', 'lambat', 'cicilan'
+  ];
+
+  const benefitKeywords = [
+    'kualitas', 'kapasitas', 'layanan', 'stok', 'nilai', 'skor', 'performa', 
+    'rating', 'kecepatan', 'kepuasan', 'laba', 'keuntungan', 'untung', 
+    'pendapatan', 'penghasilan', 'gaji', 'fasilitas', 'pengalaman', 
+    'garansi', 'prestasi', 'keamanan', 'kenyamanan', 'omset', 'omzet', 
+    'keindahan', 'estetika', 'ketahanan', 'awet', 'akreditasi', 'kesehatan', 
+    'reputasi', 'kepercayaan', 'bonus', 'diskon', 'potongan'
+  ];
+
+  if (costKeywords.some(k => lower.includes(k))) return 'cost';
+  if (benefitKeywords.some(k => lower.includes(k))) return 'benefit';
   return 'benefit'; // default
+}
+
+// ===== LEGACY SYNC DETECTION (for immediate use) =====
+function detectType(name) {
+  return detectTypeFallback(name);
 }
 
 // ===== STEP NAVIGATION =====
@@ -239,15 +320,49 @@ function onCritNameChange(j) {
   state.criteria[j].name = name;
 
   if (name) {
-    const detected = detectType(name);
-    setType(j, detected);
+    // Show loading state on the toggle buttons
+    const costBtn = document.getElementById(`type-cost-${j}`);
+    const benefitBtn = document.getElementById(`type-benefit-${j}`);
+    
+    // Add loading indicator
+    costBtn.innerHTML = '<span class="loading-dots">...</span>';
+    benefitBtn.innerHTML = '<span class="loading-dots">...</span>';
+    costBtn.disabled = true;
+    benefitBtn.disabled = true;
+
+    // Debounce the API call
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(async () => {
+      try {
+        const detected = await detectTypeWithGemini(name);
+        setType(j, detected);
+      } catch (error) {
+        console.error('Detection error:', error);
+        setType(j, 'benefit'); // fallback
+      } finally {
+        // Remove loading state
+        costBtn.innerHTML = 'Cost';
+        benefitBtn.innerHTML = 'Benefit';
+        costBtn.disabled = false;
+        benefitBtn.disabled = false;
+      }
+    }, 500); // 500ms debounce
   }
 }
 
 function setType(j, type) {
   state.criteria[j].type = type;
-  document.getElementById(`type-cost-${j}`).className    = 'type-btn' + (type === 'cost'    ? ' active-cost'    : '');
-  document.getElementById(`type-benefit-${j}`).className = 'type-btn' + (type === 'benefit' ? ' active-benefit' : '');
+  const costBtn = document.getElementById(`type-cost-${j}`);
+  const benefitBtn = document.getElementById(`type-benefit-${j}`);
+  
+  // Reset button text and state
+  costBtn.innerHTML = 'Cost';
+  benefitBtn.innerHTML = 'Benefit';
+  costBtn.disabled = false;
+  benefitBtn.disabled = false;
+  
+  costBtn.className = 'type-btn' + (type === 'cost' ? ' active-cost' : '');
+  benefitBtn.className = 'type-btn' + (type === 'benefit' ? ' active-benefit' : '');
 }
 
 // ===== WEIGHT VALIDATOR =====
