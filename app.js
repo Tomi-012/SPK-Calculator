@@ -199,6 +199,46 @@ function updateConfigPreview() {
   container.innerHTML = html;
 }
 
+// ===== GENERATE RANDOM WEIGHTS =====
+function generateRandomWeights(nc) {
+  // Generate random numbers
+  let randomNumbers = [];
+  for (let i = 0; i < nc; i++) {
+    randomNumbers.push(Math.random() * 10 + 1); // Random between 1-11 to avoid too small values
+  }
+  
+  // Calculate sum
+  const sum = randomNumbers.reduce((a, b) => a + b, 0);
+  
+  // Normalize to sum = 1 and round to 4 decimal places
+  let weights = randomNumbers.map(n => Math.round((n / sum) * 10000) / 10000);
+  
+  // Fix rounding errors - adjust the last element to make sum exactly 1
+  const currentSum = weights.reduce((a, b) => a + b, 0);
+  const diff = Math.round((1.0 - currentSum) * 10000) / 10000;
+  
+  if (diff !== 0) {
+    // Find the index with the largest weight to adjust
+    let maxIdx = 0;
+    for (let i = 1; i < weights.length; i++) {
+      if (weights[i] > weights[maxIdx]) maxIdx = i;
+    }
+    weights[maxIdx] = Math.round((weights[maxIdx] + diff) * 10000) / 10000;
+  }
+  
+  // Ensure no negative or zero weights
+  weights = weights.map(w => Math.max(0.0001, w));
+  
+  // Final adjustment to ensure exactly 1.0000
+  const finalSum = weights.reduce((a, b) => a + b, 0);
+  if (Math.abs(finalSum - 1.0) > 0.0001) {
+    const finalDiff = Math.round((1.0 - finalSum) * 10000) / 10000;
+    weights[0] = Math.round((weights[0] + finalDiff) * 10000) / 10000;
+  }
+  
+  return weights;
+}
+
 // ===== BUILD CRITERIA TABLE =====
 function buildCriteriaTable() {
   const na = state.numAlt;
@@ -208,28 +248,8 @@ function buildCriteriaTable() {
   const oldCriteria = state.criteria.slice();
   state.criteria = [];
 
-  // Auto-distribute clean logic
-  let defaultWeights = [];
-  if (nc === 3) {
-    defaultWeights = [0.4, 0.3, 0.3];
-  } else if (100 % nc === 0) {
-    for (let i = 0; i < nc; i++) defaultWeights.push((100 / nc) / 100);
-  } else {
-    let baseWeight = Math.floor(10 / nc) / 10;
-    let step = 0.1;
-    if (baseWeight === 0) { baseWeight = 0.05; step = 0.05; }
-    
-    for (let i = 0; i < nc; i++) defaultWeights.push(baseWeight);
-    let sum = Math.round((baseWeight * nc) * 100) / 100;
-    let remainder = Math.round((1.0 - sum) * 100) / 100;
-    
-    let k = 0;
-    while (remainder > 0.001) {
-      defaultWeights[k] = Math.round((defaultWeights[k] + step) * 100) / 100;
-      remainder = Math.round((remainder - step) * 100) / 100;
-      k = (k + 1) % nc;
-    }
-  }
+  // Generate random weights that sum to 1
+  let defaultWeights = generateRandomWeights(nc);
 
   for (let j = 0; j < nc; j++) {
     const old = oldCriteria[j] || {};
@@ -410,31 +430,12 @@ function updateWeightValidator() {
 // ===== AUTO DISTRIBUTE WEIGHTS =====
 function autoDistributeWeights() {
   const nc = state.numCrit;
-  let defaultWeights = [];
   
-  if (nc === 3) {
-    defaultWeights = [0.4, 0.3, 0.3];
-  } else if (100 % nc === 0) {
-    for (let i = 0; i < nc; i++) defaultWeights.push((100 / nc) / 100);
-  } else {
-    let baseWeight = Math.floor(10 / nc) / 10;
-    let step = 0.1;
-    if (baseWeight === 0) { baseWeight = 0.05; step = 0.05; }
-    
-    for (let i = 0; i < nc; i++) defaultWeights.push(baseWeight);
-    let sum = Math.round((baseWeight * nc) * 100) / 100;
-    let remainder = Math.round((1.0 - sum) * 100) / 100;
-    
-    let k = 0;
-    while (remainder > 0.001) {
-      defaultWeights[k] = Math.round((defaultWeights[k] + step) * 100) / 100;
-      remainder = Math.round((remainder - step) * 100) / 100;
-      k = (k + 1) % nc;
-    }
-  }
+  // Generate random weights that sum to exactly 1
+  const randomWeights = generateRandomWeights(nc);
 
   for (let j = 0; j < nc; j++) {
-    document.getElementById(`crit-weight-${j}`).value = defaultWeights[j];
+    document.getElementById(`crit-weight-${j}`).value = randomWeights[j];
   }
   updateWeightValidator();
 }
