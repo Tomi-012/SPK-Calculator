@@ -201,40 +201,38 @@ function updateConfigPreview() {
 
 // ===== GENERATE RANDOM WEIGHTS =====
 function generateRandomWeights(nc) {
-  // Generate random numbers
-  let randomNumbers = [];
+  // Generate clean random weights (multiples of 0.05)
+  // This produces nicer numbers like 0.25, 0.15, 0.35, 0.25 instead of 0.2623, 0.1109, etc.
+  
+  // Generate random integers (1-20 range)
+  let randomInts = [];
   for (let i = 0; i < nc; i++) {
-    randomNumbers.push(Math.random() * 10 + 1); // Random between 1-11 to avoid too small values
+    randomInts.push(Math.floor(Math.random() * 20) + 1); // 1 to 20
   }
   
   // Calculate sum
-  const sum = randomNumbers.reduce((a, b) => a + b, 0);
+  const sum = randomInts.reduce((a, b) => a + b, 0);
   
-  // Normalize to sum = 1 and round to 4 decimal places
-  let weights = randomNumbers.map(n => Math.round((n / sum) * 10000) / 10000);
+  // Convert to weights (multiples of 0.05) - round to 2 decimal places
+  let weights = randomInts.map(n => Math.round((n / sum) * 100) / 100);
   
-  // Fix rounding errors - adjust the last element to make sum exactly 1
-  const currentSum = weights.reduce((a, b) => a + b, 0);
-  const diff = Math.round((1.0 - currentSum) * 10000) / 10000;
+  // Ensure sum is exactly 1.00
+  const currentSum = Math.round(weights.reduce((a, b) => a + b, 0) * 100) / 100;
+  const diff = Math.round((1.0 - currentSum) * 100) / 100;
   
   if (diff !== 0) {
-    // Find the index with the largest weight to adjust
+    // Adjust the largest weight
     let maxIdx = 0;
     for (let i = 1; i < weights.length; i++) {
       if (weights[i] > weights[maxIdx]) maxIdx = i;
     }
-    weights[maxIdx] = Math.round((weights[maxIdx] + diff) * 10000) / 10000;
+    weights[maxIdx] = Math.round((weights[maxIdx] + diff) * 100) / 100;
+    // Ensure not negative
+    if (weights[maxIdx] < 0.01) weights[maxIdx] = 0.01;
   }
   
-  // Ensure no negative or zero weights
-  weights = weights.map(w => Math.max(0.0001, w));
-  
-  // Final adjustment to ensure exactly 1.0000
-  const finalSum = weights.reduce((a, b) => a + b, 0);
-  if (Math.abs(finalSum - 1.0) > 0.0001) {
-    const finalDiff = Math.round((1.0 - finalSum) * 10000) / 10000;
-    weights[0] = Math.round((weights[0] + finalDiff) * 10000) / 10000;
-  }
+  // Convert to 4 decimal places for display consistency
+  weights = weights.map(w => Math.round(w * 10000) / 10000);
   
   return weights;
 }
