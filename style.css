@@ -824,6 +824,47 @@ body {
   }
 }
 
+/* ---- AHP Results in Step 2 ---- */
+#ahp-consistency .result-section {
+  margin-bottom: 1.5rem;
+  animation: fadeIn 0.4s ease-out;
+}
+#ahp-consistency .result-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-card);
+}
+#ahp-consistency {
+  max-height: 500px;
+  overflow-y: auto;
+  padding-right: 0.5rem;
+}
+#ahp-consistency::-webkit-scrollbar {
+  width: 8px;
+}
+#ahp-consistency::-webkit-scrollbar-track {
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+}
+#ahp-consistency::-webkit-scrollbar-thumb {
+  background: var(--primary);
+  border-radius: var(--radius-md);
+}
+
+/* AHP Sum Row (Jumlah Kolom) */
+.norm-table .sum-row th {
+  font-weight: 700;
+  color: var(--text-primary);
+  background: rgba(139, 92, 246, 0.1);
+}
+.norm-table .sum-row td {
+  font-weight: 700;
+  color: var(--purple-light);
+  background: rgba(139, 92, 246, 0.05);
+}
+
 /* ---- Results Section ---- */
 .result-section {
   margin-bottom: 2rem;
@@ -2714,11 +2755,32 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.05);
   text-align: center;
 }
-.ahp-pairwise-table .form-input {
+.ahp-pairwise-table select {
   max-width: 70px;
   margin: 0 auto;
   text-align: center;
   display: block;
+  background-color: #1a1a2e !important;
+  color: #ffffff !important;
+  border: 1px solid #4a4a6a;
+  border-radius: var(--radius-sm);
+  padding: 0.35rem;
+  font-size: 0.85rem;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  -webkit-appearance: menulist;
+  -moz-appearance: menulist;
+  appearance: menulist;
+}
+.ahp-pairwise-table select option {
+  background-color: #1a1a2e !important;
+  color: #ffffff !important;
+  padding: 0.5rem;
+}
+.ahp-pairwise-table select:focus {
+  outline: none;
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.3);
 }
 .ahp-diagonal {
   background: rgba(255, 255, 255, 0.03);
