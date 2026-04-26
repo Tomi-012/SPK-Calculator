@@ -329,6 +329,19 @@
               </button>
               <button
                 class="type-btn"
+                id="prec-manual3"
+                onclick="setPrecision('manual3')"
+                type="button"
+                style="flex: 1; padding: 0.8rem; text-align: left"
+              >
+                Langkah Manual (Pembulatan 3 Desimal)<br />
+                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
+                  >Komputer mencatat memori 0.333 murni (Hasil cocok dengan
+                  perhitungan 3 angka desimal)</span
+                >
+              </button>
+              <button
+                class="type-btn"
                 id="prec-max"
                 onclick="setPrecision('max')"
                 type="button"
@@ -706,6 +719,18 @@
       </p>
     </footer>
 
+    <!-- Core app logic (state, utilities, shared renderers, navigation, init) -->
     <script src="app.js"></script>
+    <!-- Method-specific calculation modules -->
+    <script src="methods/saw.js"></script>
+    <script src="methods/wp.js"></script>
+    <script src="methods/ahp.js"></script>
+    <script src="methods/topsis.js"></script>
+    <script src="methods/moora.js"></script>
+    <script src="methods/vikor.js"></script>
+    <script src="methods/promethee.js"></script>
+    <script src="methods/electre.js"></script>
+    <script src="methods/waspas.js"></script>
+    <script src="methods/smart.js"></script>
   </body>
 </html>
