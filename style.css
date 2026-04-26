@@ -157,8 +157,8 @@ body {
   gap: 0.75rem;
 }
 .logo-icon {
-  width: 40px;
-  height: 40px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--radius-md);
   display: grid;
   place-items: center;
@@ -217,6 +217,44 @@ body {
     opacity: 0.5;
     transform: scale(0.8);
   }
+}
+
+/* ---- PWA Install Button ---- */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.pwa-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  border: 1px solid rgba(139, 92, 246, 0.5);
+  padding: 0.4rem 0.85rem;
+  border-radius: 99px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(139, 92, 246, 0.35);
+}
+.pwa-install-btn:hover {
+  background: linear-gradient(135deg, #9d6ef9 0%, #8b5cf6 100%);
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.55);
+  transform: translateY(-1px);
+}
+.pwa-install-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.3);
+}
+.pwa-install-btn svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
 }
 
 /* ---- App Container ---- */
@@ -1155,8 +1193,8 @@ body {
   }
 
   .logo-icon {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 
   .logo-main {
@@ -1170,6 +1208,11 @@ body {
   .header-badge {
     font-size: 0.65rem;
     padding: 0.25rem 0.6rem;
+  }
+
+  .pwa-install-btn {
+    font-size: 0.65rem;
+    padding: 0.35rem 0.75rem;
   }
 
   /* App Container */
@@ -1503,8 +1546,8 @@ body {
   }
 
   .logo-icon {
-    width: 32px;
-    height: 32px;
+    width: 40px;
+    height: 40px;
   }
 
   .logo-main {
@@ -1524,6 +1567,15 @@ body {
   .badge-dot {
     width: 5px;
     height: 5px;
+  }
+
+  .pwa-install-btn {
+    font-size: 0.6rem;
+    padding: 0.3rem 0.65rem;
+  }
+
+  .header-actions {
+    gap: 0.6rem;
   }
 
   /* App Container Extra Compact */
@@ -1898,6 +1950,19 @@ body {
   .header-badge {
     font-size: 0.5rem;
     padding: 0.15rem 0.4rem;
+  }
+
+  .pwa-install-btn {
+    padding: 0.35rem;
+  }
+
+  .pwa-btn-text {
+    display: none;
+  }
+
+  .logo-icon {
+    width: 44px;
+    height: 44px;
   }
 
   .app-container {
