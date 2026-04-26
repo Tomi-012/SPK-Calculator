@@ -697,18 +697,17 @@ function calculateAHP() {
 
 window.goToAHPSubKriteriaStep = function() {
   try {
-    // Initialize ranges with default priorities
+    // Initialize ranges dynamically based on numCrit
     state.ahpSubKriteriaRanges = [];
     for (var j = 0; j < state.numCrit; j++) {
+      var ranges = [];
+      for (var r = 0; r < state.numCrit; r++) {
+        ranges.push({ condition: '', priority: 0 });
+      }
       state.ahpSubKriteriaRanges.push({
         name: state.criteria[j].name,
         priority: state.ahpPriorities[j],
-        ranges: [
-          { condition: '', priority: 0 },
-          { condition: '', priority: 0 },
-          { condition: '', priority: 0 },
-          { condition: '', priority: 0 }
-        ]
+        ranges: ranges
       });
     }
     
@@ -744,8 +743,9 @@ window.goToAHPSubKriteriaStep = function() {
 
 function renderSubKriteriaRanges() {
   var container = document.getElementById('subkriteria-range-content');
+  var numRanges = state.numCrit;
   
-  // Calculate subkriteria priorities from Step 2 (Priority / Max Priority)
+  // Calculate maxPriority for SubKriteria normalization
   var maxPriority = 0;
   for (var j = 0; j < state.numCrit; j++) {
     if (state.ahpPriorities[j] > maxPriority) {
@@ -753,10 +753,11 @@ function renderSubKriteriaRanges() {
     }
   }
   
-  // Prioritas SubKriteria untuk SETIAP RANGE (sama untuk semua kriteria)
+  // Range priorities = sorted AHP priorities normalized by max
+  var sortedPrio = state.ahpPriorities.slice().sort(function(a, b) { return b - a; });
   var rangePriorities = [];
-  for (var j = 0; j < state.numCrit; j++) {
-    rangePriorities.push(R4(state.ahpPriorities[j] / maxPriority));
+  for (var r = 0; r < numRanges; r++) {
+    rangePriorities.push(maxPriority > 0 ? R4(sortedPrio[r] / maxPriority) : 0);
   }
   
   var html = '<div class="result-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 1rem;">';
@@ -765,10 +766,10 @@ function renderSubKriteriaRanges() {
   html += '<thead>';
   html += '<tr style="background: rgba(139, 92, 246, 0.2);">';
   html += '<th rowspan="2" style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; vertical-align: middle; white-space: nowrap;">Kriteria</th>';
-  html += '<th colspan="4" style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700;">Range Nilai & Prioritas SubKriteria</th>';
+  html += '<th colspan="' + numRanges + '" style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700;">Range Nilai & Prioritas SubKriteria</th>';
   html += '</tr>';
   html += '<tr style="background: rgba(139, 92, 246, 0.15);">';
-  for (var r = 1; r <= 4; r++) {
+  for (var r = 1; r <= numRanges; r++) {
     html += '<th style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--text-secondary); font-weight: 600; white-space: nowrap;">';
     html += 'Range ' + r + '<br><span style="font-weight: 400; font-size: 0.65rem; opacity: 0.8;">(Kondisi & Prioritas)</span>';
     html += '</th>';
@@ -784,14 +785,12 @@ function renderSubKriteriaRanges() {
     html += escapeHtml(state.criteria[j].name);
     html += '</td>';
     
-    // 4 ranges - PRIORITAS PER KOLOM (SAMA untuk semua kriteria di setiap range)
-    for (var r = 0; r < 4; r++) {
+    for (var r = 0; r < numRanges; r++) {
       html += '<td style="padding: 0.75rem 0.5rem; border: 1px solid rgba(255,255,255,0.15); vertical-align: top; white-space: nowrap;">';
       
       html += '<input type="text" id="subkriteria-range-' + j + '-' + r + '" class="form-input" required ';
       html += 'placeholder="R' + (r+1) + '" style="width: 100%; font-size: 0.65rem; padding: 0.35rem; margin-bottom: 0.4rem; box-sizing: border-box; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: var(--radius-sm); color: var(--text-primary); min-width: 90px;">';
       
-      // Priority display - SAME FOR ALL CRITERIA IN THIS RANGE COLUMN
       html += '<div style="font-size: 0.65rem; line-height: 1.3; white-space: nowrap;">';
       html += '<span style="color: var(--text-muted);">Prior:</span> ';
       html += '<span style="font-weight: 700; color: var(--cyan); font-size: 0.7rem;">' + fmt3(rangePriorities[r]) + '</span>';
@@ -808,7 +807,7 @@ function renderSubKriteriaRanges() {
   html += '<div style="margin-top: 1rem; padding: 1rem; background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: var(--radius-md);">';
   html += '<p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">';
   html += '<strong style="color: var(--cyan-light);">\u26A0\uFE0F Semua range wajib diisi!</strong><br>';
-  html += '<strong style="color: var(--purple-light);">\u2139\uFE0F Prioritas SubKriteria</strong> otomatis dari Step 2 per kolom Range';
+  html += '<strong style="color: var(--purple-light);">\u2139\uFE0F Prioritas SubKriteria</strong> otomatis dari Step 2 per kolom Range (' + numRanges + ' range = ' + numRanges + ' kriteria)';
   html += '</p></div>';
   
   container.innerHTML = html;
@@ -1011,7 +1010,7 @@ window.calculateAHPFinal = function() {
     var emptyFieldCount = 0;
     
     for (var j = 0; j < state.numCrit; j++) {
-      for (var r = 0; r < 4; r++) {
+      for (var r = 0; r < state.numCrit; r++) {
         var conditionInput = document.getElementById('subkriteria-range-' + j + '-' + r);
         if (conditionInput) {
           var condition = conditionInput.value.trim();
@@ -1040,16 +1039,17 @@ window.calculateAHPFinal = function() {
       }
     }
     
-    // Prioritas SubKriteria PER RANGE COLUMN (same for all criteria)
+    // Range priorities = sorted AHP priorities normalized by max
+    var sortedPrio = state.ahpPriorities.slice().sort(function(a, b) { return b - a; });
     var rangePriorities = [];
-    for (var r = 0; r < 4; r++) {
-      rangePriorities.push(R4(state.ahpPriorities[r] / maxPriority));
+    for (var r = 0; r < state.numCrit; r++) {
+      rangePriorities.push(maxPriority > 0 ? R4(sortedPrio[r] / maxPriority) : 0);
     }
     
     // Set priorities for each range
     for (var j = 0; j < state.numCrit; j++) {
-      for (var r = 0; r < 4; r++) {
-        state.ahpSubKriteriaRanges[j].ranges[r].priority = R4(rangePriorities[r] * state.ahpPriorities[j]);
+      for (var r = 0; r < state.numCrit; r++) {
+        state.ahpSubKriteriaRanges[j].ranges[r].priority = R4(rangePriorities[r] * (state.ahpPriorities[j] / maxPriority));
       }
     }
     
@@ -1090,115 +1090,6 @@ window.calculateAHPFinal = function() {
     });
     
     // Calculate results
-    var results = [];
-    for (var i = 0; i < alternatives.length; i++) {
-      var alt = alternatives[i];
-      var result = {
-        no: alt.no,
-        name: alt.name,
-        details: [],
-        total: 0
-      };
-      
-      for (var j = 0; j < state.numCrit; j++) {
-        var value = alt.values[j];
-        var rangeIdx = matchRangeIndex(value, state.ahpSubKriteriaRanges[j].ranges);
-        var matchedPriority = state.ahpSubKriteriaRanges[j].ranges[rangeIdx].priority;
-        
-        result.details.push({
-          criterion: state.criteria[j].name,
-          value: value,
-          rangeIndex: rangeIdx + 1,
-          matchedPriority: matchedPriority,
-          criterionPriority: state.ahpPriorities[j],
-          result: matchedPriority
-        });
-        result.total = R4(result.total + matchedPriority);
-      }
-      
-      results.push(result);
-    }
-    
-    results.sort(function(a, b) { return b.total - a.total; });
-    for (var i = 0; i < results.length; i++) {
-      results[i].rank = i + 1;
-    }
-    
-    renderFinalResults(results);
-    
-    goToStep(4);
-    
-    setTimeout(function() {
-      document.getElementById('results-table-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 300);
-  } catch (e) {
-    if (e.message !== 'Missing value') {
-      console.error('Error in calculateAHPFinal:', e);
-      alert('Terjadi kesalahan saat menghitung: ' + e.message);
-    }
-  }
-  return false;
-};
-        }
-      }
-    }
-    
-    if (hasEmptyRange) {
-      alert('\u26A0\uFE0F Semua range wajib diisi!\n\nMasih ada ' + emptyFieldCount + ' field kondisi range yang kosong.');
-      return false;
-    }
-    
-    var maxPriority = 0;
-    for (var j = 0; j < state.numCrit; j++) {
-      if (state.ahpPriorities[j] > maxPriority) {
-        maxPriority = state.ahpPriorities[j];
-      }
-    }
-    
-    var rangePriorities = [1, 0.466, 0.263, 0.093];
-    
-    for (var j = 0; j < state.numCrit; j++) {
-      var subKritPriority = state.ahpPriorities[j] / maxPriority;
-      for (var r = 0; r < 4; r++) {
-        state.ahpSubKriteriaRanges[j].ranges[r].priority = R4(rangePriorities[r] * subKritPriority);
-      }
-    }
-    
-    var alternatives = [];
-    var tbody = document.getElementById('alternatives-table-body');
-    if (!tbody) {
-      alert('Tidak ada data alternatif.');
-      return false;
-    }
-    
-    var rows = tbody.querySelectorAll('.alternative-row');
-    if (rows.length === 0) {
-      alert('Belum ada data alternatif. Silakan tambah alternatif terlebih dahulu.');
-      return false;
-    }
-    
-    rows.forEach(function(row) {
-      var alt = {
-        no: parseInt(row.querySelector('.alt-no').value) || 1,
-        name: row.querySelector('.alt-name').value || 'Alternatif ' + row.querySelector('.alt-no').value,
-        values: []
-      };
-      for (var j = 0; j < state.numCrit; j++) {
-        var valInput = row.querySelector('.alt-value-' + j);
-        if (valInput) {
-          var val = parseFloat(valInput.value);
-          if (isNaN(val)) {
-            alert('Nilai ' + state.criteria[j].name + ' untuk ' + alt.name + ' belum diisi.');
-            throw new Error('Missing value');
-          }
-          alt.values.push(val);
-        } else {
-          alt.values.push(0);
-        }
-      }
-      alternatives.push(alt);
-    });
-    
     var results = [];
     for (var i = 0; i < alternatives.length; i++) {
       var alt = alternatives[i];
