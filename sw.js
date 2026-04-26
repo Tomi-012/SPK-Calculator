@@ -1,9 +1,12 @@
-var CACHE_NAME = 'spk-calc-v1';
+var CACHE_NAME = 'spk-calc-v2';
 var ASSETS_TO_CACHE = [
+  './',
+  './index.html',
   './calculator.html',
   './app.js',
   './style.css',
   './manifest.json',
+  './pwa.js',
   './img/icon-spk.PNG',
   './methods/saw.js',
   './methods/wp.js',
@@ -27,7 +30,7 @@ self.addEventListener('install', function(event) {
   self.skipWaiting();
 });
 
-// Activate: clean old caches
+// Activate: clean old caches immediately
 self.addEventListener('activate', function(event) {
   event.waitUntil(
     caches.keys().then(function(keys) {
@@ -38,17 +41,55 @@ self.addEventListener('activate', function(event) {
           return caches.delete(key);
         })
       );
+    }).then(function() {
+      return self.clients.claim();
     })
   );
-  self.clients.claim();
 });
 
-// Fetch: cache-first strategy
+// Fetch: network-first for HTML, cache-first for assets
 self.addEventListener('fetch', function(event) {
+  var url = new URL(event.request.url);
+
+  // Skip non-http(s) requests (chrome-extension://, etc.)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return;
+  }
+
+  // Skip cross-origin requests (fonts, etc.)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // HTML pages: network-first (always get latest version)
+  var isHTML = event.request.mode === 'navigate' ||
+    url.pathname.endsWith('.html') ||
+    url.pathname === '/' || url.pathname === './';
+
+  if (isHTML) {
+    event.respondWith(
+      fetch(event.request).then(function(response) {
+        // Cache the fresh copy
+        var responseClone = response.clone();
+        caches.open(CACHE_NAME).then(function(cache) {
+          cache.put(event.request, responseClone);
+        });
+        return response;
+      }).catch(function() {
+        // Offline: serve cached HTML
+        return caches.match(event.request).then(function(cached) {
+          return cached || caches.match('./index.html');
+        });
+      })
+    );
+    return;
+  }
+
+  // Static assets: cache-first (fast + offline)
   event.respondWith(
     caches.match(event.request).then(function(cached) {
-      return cached || fetch(event.request).then(function(response) {
-        // Cache new successful GET requests
+      if (cached) return cached;
+      return fetch(event.request).then(function(response) {
         if (event.request.method === 'GET' && response.status === 200) {
           var responseClone = response.clone();
           caches.open(CACHE_NAME).then(function(cache) {
@@ -57,11 +98,6 @@ self.addEventListener('fetch', function(event) {
         }
         return response;
       });
-    }).catch(function() {
-      // Offline fallback for navigation
-      if (event.request.mode === 'navigate') {
-        return caches.match('./calculator.html');
-      }
     })
   );
 });
