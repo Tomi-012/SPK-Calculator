@@ -113,6 +113,9 @@ let state = {
   ahpMatrix: [],
   ahpWeights: [],
   ahpCR: 0,
+  ahpPriorities: [],
+  ahpSubKriteriaRanges: [], // For AHP with ranges
+  ahpSubKriteriaData: [], // Alternative data for AHP with ranges
   vikorV: 0.5,
   waspasLambda: 0.5,
   prometheeType: 'usual',
@@ -288,16 +291,26 @@ function detectTypeFallback(name) {
 function updateStepLabels() {
   // Update step labels based on method
   if (METHOD.useAHP) {
+    // For AHP: Only 4 steps (skip matrix decision)
     document.getElementById('step-label-1').textContent = 'Konfigurasi';
-    document.getElementById('step-label-2').textContent = 'Perhitungan & Hasil';
-    document.getElementById('step-label-3').textContent = '';
-    document.getElementById('step-label-4').textContent = '';
-    // Hide step 3 and 4 for AHP (only 2 steps)
+    document.getElementById('step-label-2').textContent = 'Perbandingan Berpasangan';
+    document.getElementById('step-label-3').textContent = 'Matriks SubKriteria';
+    document.getElementById('step-label-4').textContent = 'Data & Hasil';
+    // Hide step 5 for AHP (only 4 steps total)
     setTimeout(function () {
-      document.getElementById('step-indicator-3').style.display = 'none';
-      document.getElementById('step-indicator-4').style.display = 'none';
-      document.getElementById('step-line-2').style.display = 'none';
-      document.getElementById('step-line-3').style.display = 'none';
+      var el3 = document.getElementById('step-indicator-3');
+      var el4 = document.getElementById('step-indicator-4');
+      var el5 = document.getElementById('step-indicator-5');
+      var line2 = document.getElementById('step-line-2');
+      var line3 = document.getElementById('step-line-3');
+      var line4 = document.getElementById('step-line-4');
+      
+      if (el3) el3.style.display = '';
+      if (el4) el4.style.display = '';
+      if (el5) el5.style.display = 'none';
+      if (line2) line2.style.display = '';
+      if (line3) line3.style.display = '';
+      if (line4) line4.style.display = 'none';
     }, 100);
   } else {
     document.getElementById('step-label-1').textContent = 'Konfigurasi';
@@ -306,8 +319,10 @@ function updateStepLabels() {
     document.getElementById('step-label-4').textContent = 'Hasil';
     document.getElementById('step-indicator-3').style.display = '';
     document.getElementById('step-indicator-4').style.display = '';
+    document.getElementById('step-indicator-5').style.display = 'none';
     document.getElementById('step-line-2').style.display = '';
     document.getElementById('step-line-3').style.display = '';
+    document.getElementById('step-line-4').style.display = 'none';
   }
 }
 
@@ -333,26 +348,52 @@ function goToStep(targetStep) {
   }
 
   if (targetStep === 3) {
-    // For AHP, Step 3 = Hasil (tampilkan hasil yang sudah dihitung di Step 2)
+    // For AHP, skip matrix and go directly to SubKriteria ranges
     if (METHOD.useAHP) {
-      // Scroll ke hasil di Step 2
-      document
-        .getElementById('ahp-consistency')
-        .scrollIntoView({ behavior: 'smooth' });
-      return;
+      // Just render the panel, don't call goToAHPSubKriteriaStep to avoid infinite loop
+      if (!state.ahpSubKriteriaRanges || state.ahpSubKriteriaRanges.length === 0) {
+        // Initialize ranges with default priorities using ACTUAL AHP priorities
+        state.ahpSubKriteriaRanges = [];
+        for (var j = 0; j < state.numCrit; j++) {
+          state.ahpSubKriteriaRanges.push({
+            name: state.criteria[j].name,
+            priority: state.ahpPriorities[j],
+            ranges: [
+              { condition: '', priority: 1 },
+              { condition: '', priority: 0.466 },
+              { condition: '', priority: 0.263 },
+              { condition: '', priority: 0.093 }
+            ]
+          });
+        }
+        renderSubKriteriaRanges();
+        renderAlternativesInput();
+      }
+    } else {
+      // For other methods, collect criteria and build matrix
+      if (!collectCriteriaData()) return;
+      buildMatrixTable();
     }
-    // For other methods, collect criteria and build matrix
-    if (!collectCriteriaData()) return;
-    buildMatrixTable();
   }
 
   if (targetStep === 4) {
-    if (!collectMatrixData()) return;
+    if (METHOD.useAHP) {
+      // For AHP step 4 = Data & Hasil
+      // Nothing to collect, just show panel
+    } else {
+      if (!collectMatrixData()) return;
+    }
   }
 
-  for (let s = 1; s <= 4; s++) {
+  // For AHP, only 4 steps (skip matrix)
+  const maxSteps = METHOD.useAHP ? 4 : 4;
+  
+  // Update step indicators and panels
+  for (let s = 1; s <= maxSteps; s++) {
     const el = document.getElementById('step-indicator-' + s);
     const panel = document.getElementById('step-' + s);
+    if (!el || !panel) continue;
+    
     el.classList.remove('active', 'completed');
     panel.classList.remove('active');
     if (s < targetStep) el.classList.add('completed');
@@ -360,9 +401,9 @@ function goToStep(targetStep) {
       el.classList.add('active');
       panel.classList.add('active');
     }
-    if (s < 4) {
+    if (s < maxSteps) {
       const line = document.getElementById('step-line-' + s);
-      line.classList.toggle('completed', s < targetStep);
+      if (line) line.classList.toggle('completed', s < targetStep);
     }
   }
 
@@ -706,11 +747,18 @@ function collectMatrixData() {
 
 // ===== CALCULATE DISPATCHER =====
 function calculate() {
+  // For AHP method, go to SubKriteria step instead of showing results
+  if (METHOD.id === 'ahp') {
+    goToAHPSubKriteriaStep();
+    return;
+  }
+  
+  // For other methods
   if (!collectMatrixData()) return;
+  
   var fn = {
     saw: calculateSAW,
     wp: calculateWP,
-    ahp: calculateAHP,
     topsis: calculateTOPSIS,
     moora: calculateMOORA,
     vikor: calculateVIKOR,
@@ -1456,16 +1504,16 @@ window.calculateAHPStep2 = function () {
   var result = collectAHPData();
 
   if (result) {
-    // Hide calculate button, show scroll-to-results button
+    // Replace with single "Lanjutkan" button to Step 3 (SubKriteria)
     document.getElementById('ahp-btn-row').innerHTML =
-      '<button class="btn btn-ghost" onclick="goToStep(1)">' +
+      '<button class="btn btn-ghost" onclick="goToStep(1); return false;">' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none">' +
       '<path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '</svg>Kembali</button>' +
-      '<button class="btn btn-primary" onclick="document.getElementById(\'ahp-consistency\').scrollIntoView({behavior:\'smooth\'})">' +
-      'Lihat Hasil' +
+      '<button class="btn btn-primary" onclick="goToAHPSubKriteriaStep(); return false;">' +
+      'Lanjutkan' +
       '<svg width="16" height="16" viewBox="0 0 24 24" fill="none">' +
-      '<path d="M19 14l-7 7-7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '</svg></button>';
   }
 };
@@ -3039,6 +3087,606 @@ function resetApp() {
   updateConfigPreview();
   goToStep(1);
   document.getElementById('results-area').innerHTML = '';
+}
+
+// ===== AHP SUBKRITERIA DENGAN RANGE - INTEGRATED FLOW =====
+
+// State untuk AHP SubKriteria
+state.ahpSubKriteriaRanges = [];
+state.ahpAlternatives = [];
+
+/**
+ * Go to Step 3 - Matriks SubKriteria dengan Range
+ * Called from button in Step 2 after AHP calculation
+ */
+window.goToAHPSubKriteriaStep = function() {
+  try {
+    // Initialize ranges with default priorities
+    state.ahpSubKriteriaRanges = [];
+    for (var j = 0; j < state.numCrit; j++) {
+      state.ahpSubKriteriaRanges.push({
+        name: state.criteria[j].name,
+        priority: state.ahpPriorities[j],
+        ranges: [
+          { condition: '', priority: 0 },
+          { condition: '', priority: 0 },
+          { condition: '', priority: 0 },
+          { condition: '', priority: 0 }
+        ]
+      });
+    }
+    
+    // Render range inputs
+    renderSubKriteriaRanges();
+    
+    // Render alternatives input table
+    renderAlternativesInput();
+    
+    // Manually update to step 3 WITHOUT calling goToStep to avoid infinite loop
+    for (var s = 1; s <= 4; s++) {
+      var el = document.getElementById('step-indicator-' + s);
+      var panel = document.getElementById('step-' + s);
+      if (!el || !panel) continue;
+      
+      el.classList.remove('active', 'completed');
+      panel.classList.remove('active');
+      if (s < 3) el.classList.add('completed');
+      if (s === 3) {
+        el.classList.add('active');
+        panel.classList.add('active');
+      }
+      if (s < 4) {
+        var line = document.getElementById('step-line-' + s);
+        if (line) line.classList.toggle('completed', s < 3);
+      }
+    }
+    
+    state.currentStep = 3;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    console.error('Error in goToAHPSubKriteriaStep:', e);
+    alert('Terjadi kesalahan: ' + e.message);
+  }
+};
+
+/**
+ * Render range inputs for Step 3 - PRIORITAS SUBKRITERIA PER KOLOM (SAME FOR ALL CRITERIA)
+ */
+function renderSubKriteriaRanges() {
+  var container = document.getElementById('subkriteria-range-content');
+  
+  // Fixed range priorities - SAME FOR ALL CRITERIA (PER KOLOM)
+  var rangePriorities = [1, 0.466, 0.263, 0.093];
+  
+  var html = '<div class="result-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin-bottom: 1rem;">';
+  html += '<table class="result-table" style="width: 100%; border-collapse: collapse; font-size: 0.75rem; min-width: 700px;">';
+  
+  // Table header
+  html += '<thead>';
+  html += '<tr style="background: rgba(139, 92, 246, 0.2);">';
+  html += '<th rowspan="2" style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; vertical-align: middle; white-space: nowrap;">Kriteria</th>';
+  html += '<th colspan="4" style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700;">Range Nilai & Prioritas SubKriteria</th>';
+  html += '</tr>';
+  html += '<tr style="background: rgba(139, 92, 246, 0.15);">';
+  for (var r = 1; r <= 4; r++) {
+    html += '<th style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--text-secondary); font-weight: 600; white-space: nowrap;">';
+    html += 'Range ' + r + '<br><span style="font-weight: 400; font-size: 0.65rem; opacity: 0.8;">(Kondisi & Prioritas)</span>';
+    html += '</th>';
+  }
+  html += '</tr></thead><tbody>';
+  
+  // Table rows - one per criterion
+  for (var j = 0; j < state.numCrit; j++) {
+    var isEven = j % 2 === 0;
+    
+    html += '<tr style="' + (isEven ? 'background: rgba(255,255,255,0.03);' : '') + '">';
+    
+    // Criterion name
+    html += '<td style="padding: 0.75rem 0.5rem; text-align: left; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; color: var(--text-primary); vertical-align: top; white-space: nowrap;">';
+    html += escapeHtml(state.criteria[j].name);
+    html += '</td>';
+    
+    // 4 ranges - PRIORITAS PER KOLOM (SAME VALUE FOR ALL CRITERIA)
+    for (var r = 0; r < 4; r++) {
+      html += '<td style="padding: 0.75rem 0.5rem; border: 1px solid rgba(255,255,255,0.15); vertical-align: top; white-space: nowrap;">';
+      
+      // Condition input
+      html += '<input type="text" id="subkriteria-range-' + j + '-' + r + '" class="form-input" required ';
+      html += 'placeholder="R' + (r+1) + '" style="width: 100%; font-size: 0.65rem; padding: 0.35rem; margin-bottom: 0.4rem; box-sizing: border-box; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: var(--radius-sm); color: var(--text-primary); min-width: 90px;">';
+      
+      // Priority display - SAME FOR ALL CRITERIA (PER KOLOM)
+      html += '<div style="font-size: 0.65rem; line-height: 1.3; white-space: nowrap;">';
+      html += '<span style="color: var(--text-muted);">Prior:</span> ';
+      html += '<span style="font-weight: 700; color: var(--cyan); font-size: 0.7rem;">' + fmt3(rangePriorities[r]) + '</span>';
+      html += '</div>';
+      
+      html += '</td>';
+    }
+    
+    html += '</tr>';
+  }
+  
+  html += '</tbody></table></div>';
+  
+  // Info box showing calculation
+  html += '<div style="margin-top: 1rem; padding: 1rem; background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.3); border-radius: var(--radius-md);">';
+  html += '<p style="font-size: 0.75rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">';
+  html += '<strong style="color: var(--cyan-light);">⚠️ Semua range wajib diisi!</strong><br>';
+  html += '<strong style="color: var(--purple-light);">ℹ️ Prioritas SubKriteria</strong> adalah nilai tetap: [1, 0.466, 0.263, 0.093]';
+  html += '</p></div>';
+  
+  container.innerHTML = html;
+  
+  // Render priorities preview as table too
+  var previewContainer = document.getElementById('ahp-priorities-preview');
+  var previewHtml = '<div class="result-table-wrapper" style="margin: 0; overflow-x: auto;">';
+  previewHtml += '<table class="result-table" style="width: 100%; border-collapse: collapse; font-size: 0.75rem;">';
+  previewHtml += '<thead><tr style="background: rgba(139, 92, 246, 0.2);">';
+  previewHtml += '<th style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700;">Kriteria</th>';
+  previewHtml += '<th style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700;">Prioritas</th>';
+  previewHtml += '<th style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--cyan-light); font-weight: 800;">Prioritas SubKriteria</th>';
+  previewHtml += '</tr></thead><tbody>';
+  
+  // Calculate subkriteria priorities for preview (Priority / Max Priority)
+  var maxPriority = 0;
+  for (var j = 0; j < state.numCrit; j++) {
+    if (state.ahpPriorities[j] > maxPriority) {
+      maxPriority = state.ahpPriorities[j];
+    }
+  }
+  
+  for (var j = 0; j < state.numCrit; j++) {
+    previewHtml += '<tr style="background: rgba(255,255,255,0.03);">';
+    previewHtml += '<td style="padding: 0.75rem 0.5rem; text-align: left; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; white-space: nowrap;">' + escapeHtml(state.criteria[j].name) + '</td>';
+    previewHtml += '<td style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; color: var(--cyan-light); white-space: nowrap;">' + fmt3(state.ahpPriorities[j]) + '</td>';
+    previewHtml += '<td style="padding: 0.75rem 0.5rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); font-weight: 800; color: var(--purple-light); white-space: nowrap;">' + fmt3(state.ahpPriorities[j] / maxPriority) + '</td>';
+    previewHtml += '</tr>';
+  }
+  
+  previewHtml += '</tbody></table></div>';
+  previewContainer.innerHTML = previewHtml;
+}
+
+/**
+ * Update priority display when changed
+ */
+window.updateRangePriorityDisplay = function(input) {
+  var display = input.parentElement.querySelector('.priority-display');
+  var val = parseFloat(input.value) || 0;
+  display.textContent = fmt3(val);
+};
+
+/**
+ * Go to Step 4 - Hasil (calculate and show results)
+ */
+window.goToAHPSubKriteriaData = function() {
+  try {
+    // This function is no longer used - removed
+  } catch (e) {
+    console.error('Error:', e);
+  }
+  return false;
+};
+
+/**
+ * Render alternatives input section - TABLE FORMAT (COMPACT & RESPONSIVE)
+ */
+function renderAlternativesInput() {
+  var container = document.getElementById('alternatives-container');
+  container.innerHTML = '';
+  
+  var html = '<div class="result-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 1rem;">';
+  html += '<table class="result-table" style="width: 100%; border-collapse: collapse; font-size: 0.7rem; min-width: 500px;" id="alternatives-table">';
+  
+  // Header
+  html += '<thead><tr style="background: rgba(139, 92, 246, 0.2);">';
+  html += '<th style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap; width: 50px;">No</th>';
+  html += '<th style="padding: 0.5rem 0.3rem; text-align: left; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap;">Nama</th>';
+  
+  for (var j = 0; j < state.numCrit; j++) {
+    html += '<th style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap; max-width: 80px;">';
+    var shortName = state.criteria[j].name.length > 10 ? state.criteria[j].name.substring(0, 10) + '..' : state.criteria[j].name;
+    html += shortName;
+    html += '</th>';
+  }
+  
+  html += '<th style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap; width: 50px;">Aksi</th>';
+  html += '</tr></thead><tbody id="alternatives-table-body">';
+  
+  // Add default rows based on numAlt
+  for (var i = 0; i < state.numAlt; i++) {
+    html += createAlternativeRow(i);
+  }
+  
+  html += '</tbody></table></div>';
+  
+  container.innerHTML = html;
+}
+
+/**
+ * Create alternative row HTML - COMPACT
+ */
+function createAlternativeRow(index) {
+  var html = '<tr class="alternative-row" style="background: rgba(255,255,255,0.02);">';
+  
+  html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15); text-align: center;">';
+  html += '<input type="number" class="alt-no form-input" value="' + (index + 1) + '" min="1" style="text-align: center; width: 40px; font-size: 0.7rem; padding: 0.3rem;">';
+  html += '</td>';
+  
+  html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15);">';
+  html += '<input type="text" class="alt-name form-input" placeholder="Nama" style="width: 100%; font-size: 0.7rem; padding: 0.3rem;">';
+  html += '</td>';
+  
+  for (var j = 0; j < state.numCrit; j++) {
+    html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15); text-align: center;">';
+    html += '<input type="number" class="alt-value-' + j + ' form-input" step="0.01" placeholder="0" style="text-align: center; width: 60px; font-size: 0.7rem; padding: 0.3rem;">';
+    html += '</td>';
+  }
+  
+  html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15); text-align: center;">';
+  html += '<button class="btn btn-ghost" type="button" onclick="removeAlternativeRow(this); return false;" style="padding: 0.2rem; min-width: 28px; min-height: 28px;" title="Hapus">';
+  html += '<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  html += '</button></td>';
+  
+  html += '</tr>';
+  return html;
+}
+
+/**
+ * Add alternative row - COMPACT
+ */
+window.addAlternativeRow = function() {
+  var tbody = document.getElementById('alternatives-table-body');
+  if (!tbody) {
+    console.error('ERROR: alternatives-table-body not found!');
+    alert('Error: Tabel alternatif tidak ditemukan. Silakan refresh halaman.');
+    return;
+  }
+  
+  var index = tbody.querySelectorAll('.alternative-row').length;
+  var row = document.createElement('tr');
+  row.className = 'alternative-row';
+  row.style.cssText = 'background: rgba(255,255,255,0.02);';
+  
+  var html = '';
+  html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15); text-align: center;">';
+  html += '<input type="number" class="alt-no form-input" value="' + (index + 1) + '" min="1" style="text-align: center; width: 40px; font-size: 0.7rem; padding: 0.3rem;">';
+  html += '</td>';
+  
+  html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15);">';
+  html += '<input type="text" class="alt-name form-input" placeholder="Nama" style="width: 100%; font-size: 0.7rem; padding: 0.3rem;">';
+  html += '</td>';
+  
+  for (var j = 0; j < state.numCrit; j++) {
+    html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15); text-align: center;">';
+    html += '<input type="number" class="alt-value-' + j + ' form-input" step="0.01" placeholder="0" style="text-align: center; width: 60px; font-size: 0.7rem; padding: 0.3rem;">';
+    html += '</td>';
+  }
+  
+  html += '<td style="padding: 0.4rem 0.2rem; border: 1px solid rgba(255,255,255,0.15); text-align: center;">';
+  html += '<button class="btn btn-ghost" type="button" onclick="removeAlternativeRow(this); return false;" style="padding: 0.2rem; min-width: 28px; min-height: 28px;" title="Hapus">';
+  html += '<svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  html += '</button></td>';
+  
+  row.innerHTML = html;
+  tbody.appendChild(row);
+};
+
+/**
+ * Remove alternative row
+ */
+window.removeAlternativeRow = function(btn) {
+  var tbody = document.getElementById('alternatives-table-body');
+  var rows = tbody.querySelectorAll('.alternative-row');
+  if (rows.length > 1) {
+    btn.closest('.alternative-row').remove();
+    // Renumber
+    tbody.querySelectorAll('.alt-no').forEach(function(input, i) {
+      input.value = i + 1;
+    });
+  }
+};
+
+/**
+ * Remove alternative row
+ */
+window.removeAlternativeRow = function(btn) {
+  var tbody = document.getElementById('alternatives-table-body');
+  var rows = tbody.querySelectorAll('.alternative-row');
+  if (rows.length > 1) {
+    btn.closest('.alternative-row').remove();
+    // Renumber
+    tbody.querySelectorAll('.alt-no').forEach(function(input, i) {
+      input.value = i + 1;
+    });
+  }
+};
+
+/**
+ * Match value against range condition - return priority
+ */
+function matchRange(value, ranges) {
+  var idx = matchRangeIndex(value, ranges);
+  return ranges[idx].priority;
+}
+
+/**
+ * Match value against range condition - return index
+ */
+function matchRangeIndex(value, ranges) {
+  for (var r = 0; r < ranges.length; r++) {
+    var condition = ranges[r].condition;
+    if (!condition || condition.trim() === '') continue;
+    
+    var cond = condition.trim().toLowerCase();
+    
+    // Single value: "4"
+    if (/^\d+(\.\d+)?$/.test(cond)) {
+      if (Math.abs(value - parseFloat(cond)) < 0.01) {
+        return r;
+      }
+    }
+    
+    // Range: "3.60-3.90"
+    var rangeMatch = cond.match(/^([\d,\.]+)\s*-\s*([\d,\.]+)$/);
+    if (rangeMatch) {
+      var min = parseFloat(rangeMatch[1].replace(',', '.'));
+      var max = parseFloat(rangeMatch[2].replace(',', '.'));
+      if (value >= min && value <= max) {
+        return r;
+      }
+    }
+    
+    // Greater than: ">3"
+    var gtMatch = cond.match(/^>\s*(\d+(\.\d+)?)$/);
+    if (gtMatch && value > parseFloat(gtMatch[1])) {
+      return r;
+    }
+    
+    // Less than: "<2"
+    var ltMatch = cond.match(/^<\s*(\d+(\.\d+)?)$/);
+    if (ltMatch && value < parseFloat(ltMatch[1])) {
+      return r;
+    }
+    
+    // Greater or equal: ">=3"
+    var geMatch = cond.match(/^>=\s*(\d+(\.\d+)?)$/);
+    if (geMatch && value >= parseFloat(geMatch[1])) {
+      return r;
+    }
+    
+    // Less or equal: "<=1.5"
+    var leMatch = cond.match(/^<=\s*(\d+(\.\d+)?)$/);
+    if (leMatch && value <= parseFloat(leMatch[1])) {
+      return r;
+    }
+  }
+  
+  // Default to last range if no match
+  return ranges.length - 1;
+}
+
+/**
+ * Calculate final AHP with ranges - STEP 4
+ */
+window.calculateAHPFinal = function() {
+  try {
+    // Save range conditions
+    var hasEmptyRange = false;
+    var emptyFieldCount = 0;
+    
+    for (var j = 0; j < state.numCrit; j++) {
+      for (var r = 0; r < 4; r++) {
+        var conditionInput = document.getElementById('subkriteria-range-' + j + '-' + r);
+        if (conditionInput) {
+          var condition = conditionInput.value.trim();
+          if (!condition) {
+            hasEmptyRange = true;
+            emptyFieldCount++;
+          }
+          state.ahpSubKriteriaRanges[j].ranges[r] = { 
+            condition: condition, 
+            priority: 0 // Will be calculated
+          };
+        }
+      }
+    }
+    
+    if (hasEmptyRange) {
+      alert('⚠️ Semua range wajib diisi!\n\nMasih ada ' + emptyFieldCount + ' field kondisi range yang kosong.');
+      return false;
+    }
+    
+    // Calculate subkriteria priorities from Step 2 (Priority / Max Priority)
+    var maxPriority = 0;
+    for (var j = 0; j < state.numCrit; j++) {
+      if (state.ahpPriorities[j] > maxPriority) {
+        maxPriority = state.ahpPriorities[j];
+      }
+    }
+    
+    // Fixed range priorities [1, 0.466, 0.263, 0.093]
+    var rangePriorities = [1, 0.466, 0.263, 0.093];
+    
+    // Calculate final priorities: Range Priority × SubKriteria Priority
+    // SubKriteria Priority = Criterion Priority / Max Priority
+    for (var j = 0; j < state.numCrit; j++) {
+      var subKritPriority = state.ahpPriorities[j] / maxPriority;
+      for (var r = 0; r < 4; r++) {
+        state.ahpSubKriteriaRanges[j].ranges[r].priority = R4(rangePriorities[r] * subKritPriority);
+      }
+    }
+    
+    // Collect alternative data from table
+    var alternatives = [];
+    var tbody = document.getElementById('alternatives-table-body');
+    if (!tbody) {
+      alert('Tidak ada data alternatif.');
+      return false;
+    }
+    
+    var rows = tbody.querySelectorAll('.alternative-row');
+    if (rows.length === 0) {
+      alert('Belum ada data alternatif. Silakan tambah alternatif terlebih dahulu.');
+      return false;
+    }
+    
+    rows.forEach(function(row) {
+      var alt = {
+        no: parseInt(row.querySelector('.alt-no').value) || 1,
+        name: row.querySelector('.alt-name').value || 'Alternatif ' + row.querySelector('.alt-no').value,
+        values: []
+      };
+      for (var j = 0; j < state.numCrit; j++) {
+        var valInput = row.querySelector('.alt-value-' + j);
+        if (valInput) {
+          var val = parseFloat(valInput.value);
+          if (isNaN(val)) {
+            alert('Nilai ' + state.criteria[j].name + ' untuk ' + alt.name + ' belum diisi.');
+            throw new Error('Missing value');
+          }
+          alt.values.push(val);
+        } else {
+          alt.values.push(0);
+        }
+      }
+      alternatives.push(alt);
+    });
+    
+    // Calculate results
+    var results = [];
+    for (var i = 0; i < alternatives.length; i++) {
+      var alt = alternatives[i];
+      var result = {
+        no: alt.no,
+        name: alt.name,
+        details: [],
+        total: 0
+      };
+      
+      for (var j = 0; j < state.numCrit; j++) {
+        var value = alt.values[j];
+        var rangeIdx = matchRangeIndex(value, state.ahpSubKriteriaRanges[j].ranges);
+        var matchedPriority = state.ahpSubKriteriaRanges[j].ranges[rangeIdx].priority;
+        
+        result.details.push({
+          criterion: state.criteria[j].name,
+          value: value,
+          rangeIndex: rangeIdx + 1,
+          matchedPriority: matchedPriority,
+          criterionPriority: state.ahpPriorities[j],
+          result: matchedPriority
+        });
+        result.total = R4(result.total + matchedPriority);
+      }
+      
+      results.push(result);
+    }
+    
+    // Sort by total (descending) and add rank
+    results.sort(function(a, b) { return b.total - a.total; });
+    for (var i = 0; i < results.length; i++) {
+      results[i].rank = i + 1;
+    }
+    
+    // Render results in nice table
+    renderFinalResults(results);
+    
+    // Go to step 4 (results)
+    goToStep(4);
+    
+    // Scroll to results after a short delay
+    setTimeout(function() {
+      document.getElementById('results-table-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 300);
+  } catch (e) {
+    if (e.message !== 'Missing value') {
+      console.error('Error in calculateAHPFinal:', e);
+      alert('Terjadi kesalahan saat menghitung: ' + e.message);
+    }
+  }
+  return false;
+};
+
+/**
+ * Render final results with nice table - LIKE THE MANUAL EXAMPLE (RESPONSIVE)
+ */
+function renderFinalResults(results) {
+  var container = document.getElementById('results-table-container');
+  
+  var html = '<div class="result-table-wrapper" style="overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 1rem 0;">';
+  html += '<table class="result-table" style="width: 100%; border-collapse: collapse; font-size: 0.7rem; min-width: 650px;">';
+  
+  // Table header - TWO ROWS like manual example
+  html += '<thead>';
+  html += '<tr style="background: rgba(139, 92, 246, 0.2);">';
+  html += '<th rowspan="2" style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 800; white-space: nowrap;">Rank</th>';
+  html += '<th rowspan="2" style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap;">No</th>';
+  html += '<th rowspan="2" style="padding: 0.5rem 0.3rem; text-align: left; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap;">Nama</th>';
+  
+  // Criterion headers (colspan=2 each)
+  for (var j = 0; j < state.numCrit; j++) {
+    html += '<th colspan="2" style="padding: 0.5rem 0.2rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--purple-light); font-weight: 700; white-space: nowrap;">';
+    var shortName = state.criteria[j].name.length > 12 ? state.criteria[j].name.substring(0, 12) + '..' : state.criteria[j].name;
+    html += shortName;
+    html += '</th>';
+  }
+  
+  html += '<th rowspan="2" style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); background: rgba(34, 211, 238, 0.2); color: var(--cyan-light); font-weight: 800; font-size: 0.75rem; white-space: nowrap;">Jumlah</th>';
+  html += '</tr>';
+  
+  // Second header row
+  html += '<tr style="background: rgba(139, 92, 246, 0.15);">';
+  for (var j = 0; j < state.numCrit; j++) {
+    html += '<th style="padding: 0.3rem 0.15rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--text-secondary); font-weight: 600; font-size: 0.6rem; white-space: nowrap;">Nilai</th>';
+    html += '<th style="padding: 0.3rem 0.15rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); color: var(--text-secondary); font-weight: 600; font-size: 0.6rem; white-space: nowrap;">Hitungan</th>';
+  }
+  html += '</tr>';
+  html += '</thead>';
+  
+  // Table body
+  html += '<tbody>';
+  for (var i = 0; i < results.length; i++) {
+    var r = results[i];
+    var isEven = i % 2 === 0;
+    
+    // Rank badge color
+    var rankBg = r.rank === 1 ? 'rgba(234, 179, 8, 0.3)' : r.rank === 2 ? 'rgba(148, 163, 184, 0.3)' : r.rank === 3 ? 'rgba(239, 68, 68, 0.3)' : 'transparent';
+    var rankColor = r.rank === 1 ? '#fbbf24' : r.rank === 2 ? '#94a3b8' : r.rank === 3 ? '#ef4444' : 'var(--text-primary)';
+    
+    html += '<tr style="' + (isEven ? 'background: rgba(255,255,255,0.03);' : '') + '">';
+    
+    // Rank
+    html += '<td style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15);">';
+    html += '<span style="display: inline-block; padding: 0.2rem 0.5rem; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.7rem; background: ' + rankBg + '; color: ' + rankColor + ';">#' + r.rank + '</span>';
+    html += '</td>';
+    
+    // No
+    html += '<td style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; white-space: nowrap;">' + r.no + '</td>';
+    
+    // Name
+    html += '<td style="padding: 0.5rem 0.3rem; text-align: left; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; color: var(--text-primary); white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;">' + escapeHtml(r.name) + '</td>';
+    
+    // Details for each criterion
+    for (var j = 0; j < r.details.length; j++) {
+      var d = r.details[j];
+      // Nilai column
+      html += '<td style="padding: 0.3rem 0.15rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); font-weight: 700; color: var(--text-primary); white-space: nowrap;">' + fmt3(d.result) + '</td>';
+      // Hitungan column - SHOW FULL CALCULATION LIKE MANUAL
+      html += '<td style="padding: 0.3rem 0.15rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); font-family: \'JetBrains Mono\', monospace; font-size: 0.55rem; color: var(--text-muted); white-space: nowrap;">';
+      html += fmt3(d.matchedPriority / state.ahpPriorities[j]) + '×' + fmt3(state.ahpPriorities[j]) + '=' + fmt3(d.result);
+      html += '</td>';
+    }
+    
+    // Total/Jumlah
+    html += '<td style="padding: 0.5rem 0.3rem; text-align: center; border: 1px solid rgba(255,255,255,0.15); background: rgba(34, 211, 238, 0.15); font-weight: 800; color: var(--cyan-light); font-size: 0.8rem; white-space: nowrap;">' + fmt3(r.total) + '</td>';
+    
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  html += '</table></div>';
+  
+  container.innerHTML = html;
 }
 
 // ===== INIT =====

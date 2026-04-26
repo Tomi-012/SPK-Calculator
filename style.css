@@ -359,6 +359,10 @@ body {
   background: rgba(52, 211, 153, 0.12);
   color: var(--green-light);
 }
+.icon-emerald {
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+}
 
 .card-title {
   font-size: 1.25rem;
@@ -2554,6 +2558,9 @@ body {
 .accent-lime {
   background: linear-gradient(90deg, #4d7c0f, #a3e635);
 }
+.accent-emerald {
+  background: linear-gradient(90deg, #065f46, #10b981);
+}
 
 /* Method Badge */
 .method-badge {
@@ -2615,6 +2622,11 @@ body {
   background: rgba(163, 230, 53, 0.12);
   color: #d9f99d;
   border: 1px solid rgba(163, 230, 53, 0.25);
+}
+.badge-emerald {
+  background: rgba(16, 185, 129, 0.12);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.25);
 }
 
 /* Method Content */
