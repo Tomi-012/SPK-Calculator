@@ -304,8 +304,19 @@ function goToStep(targetStep) {
     state.numAlt = na;
     state.numCrit = nc;
     updateStepLabels();
-    if (METHOD.useAHP) buildAHPStep2();
-    else buildCriteriaTable();
+    if (METHOD.useAHP) {
+      // Only rebuild if step 2 was never calculated
+      var alreadyCalculated = state.ahpPriorities && state.ahpPriorities.length === nc;
+      if (!alreadyCalculated) {
+        buildAHPStep2();
+      } else {
+        // Ensure AHP section is visible when going back
+        document.getElementById('criteria-section').style.display = 'none';
+        document.getElementById('ahp-section').style.display = '';
+        document.getElementById('ahp-btn-row').style.display = 'flex';
+        document.getElementById('normal-btn-row').style.display = 'none';
+      }
+    } else buildCriteriaTable();
   }
 
   if (targetStep === 3) {
