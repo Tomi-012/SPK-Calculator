@@ -213,6 +213,42 @@ body {
   }
 }
 
+/* ---- PWA Install Button ---- */
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.pwa-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, var(--purple) 0%, #6d28d9 100%);
+  border: 1px solid rgba(139, 92, 246, 0.4);
+  padding: 0.35rem 0.75rem;
+  border-radius: 99px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  box-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
+}
+.pwa-install-btn:hover {
+  background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.45);
+  transform: translateY(-1px);
+}
+.pwa-install-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.3);
+}
+.pwa-install-btn svg {
+  flex-shrink: 0;
+}
+
 /* ---- App Container ---- */
 .app-container {
   max-width: 900px;
@@ -1166,6 +1202,11 @@ body {
     padding: 0.25rem 0.6rem;
   }
 
+  .pwa-install-btn {
+    font-size: 0.65rem;
+    padding: 0.3rem 0.6rem;
+  }
+
   /* App Container */
   .app-container {
     padding: 1.5rem 1rem 3rem;
@@ -1518,6 +1559,21 @@ body {
   .badge-dot {
     width: 5px;
     height: 5px;
+  }
+
+  .pwa-install-btn {
+    font-size: 0.55rem;
+    padding: 0.25rem 0.5rem;
+    gap: 0.3rem;
+  }
+
+  .pwa-install-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .header-actions {
+    gap: 0.5rem;
   }
 
   /* App Container Extra Compact */
@@ -1892,6 +1948,14 @@ body {
   .header-badge {
     font-size: 0.5rem;
     padding: 0.15rem 0.4rem;
+  }
+
+  .pwa-install-btn {
+    padding: 0.35rem;
+  }
+
+  .pwa-btn-text {
+    display: none;
   }
 
   .app-container {
