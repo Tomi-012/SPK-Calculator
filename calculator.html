@@ -16,12 +16,6 @@
     />
     <link rel="icon" type="image/png" href="img/icon-spk.PNG" />
     <link rel="stylesheet" href="style.css" />
-    <link rel="manifest" href="manifest.json" />
-    <meta name="theme-color" content="#8b5cf6" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="SPK Calculator" />
-    <link rel="apple-touch-icon" href="img/icon-spk.PNG" />
   </head>
 
   <body>
@@ -63,17 +57,9 @@
             >
           </div>
         </div>
-        <div class="header-actions">
-          <button id="pwa-install-btn" class="pwa-install-btn" style="display: none;" title="Install Aplikasi">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M12 5v14M5 12l7 7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span class="pwa-btn-text">Install</span>
-          </button>
-          <div class="header-badge">
-            <span class="badge-dot"></span>
-            Kalkulator Akademik
-          </div>
+        <div class="header-badge">
+          <span class="badge-dot"></span>
+          Kalkulator Akademik
         </div>
       </div>
     </header>
@@ -709,8 +695,6 @@
 
     <!-- Core app logic (state, utilities, shared renderers, navigation, init) -->
     <script src="app.js"></script>
-    <!-- PWA: service worker registration + install button logic -->
-    <script src="pwa.js"></script>
     <!-- Method-specific calculation modules -->
     <script src="methods/saw.js"></script>
     <script src="methods/wp.js"></script>
