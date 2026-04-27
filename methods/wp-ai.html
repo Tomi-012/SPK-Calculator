@@ -10,6 +10,10 @@
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="../chat-style.css">
   <link rel="icon" type="image/png" href="../img/icon-spk.PNG">
+  <!-- Markdown & Math Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 </head>
 <body>
   <!-- Animated background -->
@@ -32,6 +36,7 @@
         <h1>AI Chat - WP</h1>
         <span class="method-badge">Weighted Product</span>
       </div>
+      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus riwayat chat">Hapus Chat</button>
     </header>
 
     <!-- Chat Messages Area -->
@@ -110,185 +115,60 @@
     const METHOD_ID = 'wp';
     const METHOD_NAME = 'WP';
     const METHOD_FULL_NAME = 'Weighted Product';
-    
-    let uploadedImageData = null;
-    let chatHistory = [];
+    const SYSTEM_PROMPT = `Kamu adalah ahli Sistem Pendukung Keputusan (SPK) metode WP (Weighted Product).
 
-    // Auto-resize textarea
-    const messageInput = document.getElementById('message-input');
-    messageInput.addEventListener('input', function() {
-      this.style.height = 'auto';
-      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-    });
+## CARA PENYELESAIAN WP:
 
-    function handleKeyDown(event) {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        sendMessage();
-      }
-    }
+### Langkah 1 — Matriks Keputusan Awal (X)
+Buat tabel matriks keputusan dengan format:
+| Alternatif | C1: [Nama Kriteria] | C2: [Nama] | ... |
+|------------|---------------------|------------|-----|
+| A1         | [nilai]             | [nilai]    | ... |
+| A2         | [nilai]             | [nilai]    | ... |
 
-    function handleImageUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
+Tambahkan baris **MAX** dan **MIN** di bawah tabel.
 
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        uploadedImageData = e.target.result;
-        const preview = document.getElementById('image-preview');
-        preview.src = e.target.result;
-        document.getElementById('image-preview-container').style.display = 'flex';
-      };
-      reader.readAsDataURL(file);
-    }
+### Langkah 2a — Matriks dengan Nilai Cost Dibalik
+Untuk kriteria **cost**, nilai dibalik: $x' = \\frac{1}{x}$
 
-    function removeImage() {
-      uploadedImageData = null;
-      document.getElementById('image-preview-container').style.display = 'none';
-      document.getElementById('image-input').value = '';
-    }
+Tampilkan tabel dengan format:
+| Alternatif | C1 (benefit) | C2 (cost) | ... |
+|------------|--------------|-----------|-----|
+| A1         | [nilai asli] | $\\frac{1}{[nilai]}$ = [hasil] | ... |
 
-    function sendQuickPrompt(text) {
-      document.getElementById('message-input').value = text;
-      sendMessage();
-    }
+### Langkah 2b — Perhitungan Vektor S
+Rumus: Benefit → $S_i = \\prod (x_{ij}^{w_j})$ | Cost → $S_i = \\prod ((\\frac{1}{x_{ij}})^{w_j})$
 
-    async function sendMessage() {
-      const message = messageInput.value.trim();
-      const model = document.getElementById('ai-model-select').value;
-      const image = uploadedImageData;
+Untuk **setiap alternatif**, tampilkan:
+- Formula lengkap: $S_{A1} = [nilai]^{w_1} \\times (\\frac{1}{[nilai]})^{w_2} \\times ...$
+- Hasil pangkat tiap kriteria
+- Hasil akhir $S_i$
 
-      if (!message && !image) return;
+Contoh format:
+\`\`\`
+Alternatif A1
+$S_{A1} = 80^{0.60} \\times (\\frac{1}{20})^{0.40}$
+  = 18.1366 × 0.3017
+  = 5.4716
+\`\`\`
 
-      // Add user message to chat
-      addMessage('user', message, image);
-      
-      // Clear input
-      messageInput.value = '';
-      messageInput.style.height = 'auto';
-      removeImage();
+### Langkah 3 — Normalisasi Vektor V
+Rumus: $V_i = \\frac{S_i}{\\sum S}$
 
-      // Show loading
-      const loadingId = addMessage('ai', 'loading');
+Tampilkan:
+- Total $\\sum S = [nilai]$
+- Untuk setiap alternatif: $V_{A1} = \\frac{S_{A1}}{\\sum S} = [hasil]$
 
-      try {
-        const response = await fetch('../api/ask-ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question: message,
-            image: image,
-            model: model,
-            method: METHOD_ID,
-            methodInfo: {
-              name: METHOD_NAME,
-              fullName: METHOD_FULL_NAME
-            },
-            history: chatHistory.slice(-6)
-          })
-        });
+### Langkah 4 — Ranking Akhir
+Buat tabel ranking dengan nilai V tertinggi = terbaik. Tandai dengan 🏆.
 
-        if (!response.ok) {
-          throw new Error('API error: ' + response.status);
-        }
-
-        const data = await response.json();
-
-        if (data.success) {
-          updateMessage(loadingId, data.answer, model);
-          chatHistory.push({ role: 'user', content: message || 'Image question' });
-          chatHistory.push({ role: 'assistant', content: data.answer });
-        } else {
-          throw new Error(data.error || 'Unknown error');
-        }
-      } catch (error) {
-        updateMessage(loadingId, 'Error: ' + error.message);
-      }
-    }
-
-    function addMessage(type, content, image = null) {
-      const chatMessages = document.getElementById('chat-messages');
-      const messageId = 'msg-' + Date.now();
-      
-      const messageDiv = document.createElement('div');
-      messageDiv.className = 'chat-message ' + (type === 'user' ? 'user-message' : 'ai-message');
-      messageDiv.id = messageId;
-
-      if (type === 'user') {
-        messageDiv.innerHTML = `
-          <div class="message-content">
-            ${image ? '<img src="' + image + '" class="message-image">' : ''}
-            ${content ? '<p>' + escapeHtml(content) + '</p>' : ''}
-          </div>
-        `;
-      } else if (content === 'loading') {
-        messageDiv.innerHTML = `
-          <div class="ai-avatar-small">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div class="message-content">
-            <div class="loading-dots">
-              <span></span><span></span><span></span>
-            </div>
-          </div>
-        `;
-      } else {
-        messageDiv.innerHTML = `
-          <div class="ai-avatar-small">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div class="message-content">
-            <div class="ai-text">${formatResponse(content)}</div>
-            ${model ? '<span class="model-tag">' + model + '</span>' : ''}
-          </div>
-        `;
-      }
-
-      chatMessages.appendChild(messageDiv);
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-
-      return messageId;
-    }
-
-    function updateMessage(messageId, content, model = null) {
-      const messageDiv = document.getElementById(messageId);
-      if (!messageDiv) return;
-
-      messageDiv.innerHTML = `
-        <div class="ai-avatar-small">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-            <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div class="message-content">
-          <div class="ai-text">${formatResponse(content)}</div>
-          ${model ? '<span class="model-tag">' + model + '</span>' : ''}
-        </div>
-      `;
-    }
-
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function formatResponse(text) {
-      return text
-        .replace(/\n/g, '<br>')
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.*?)\*/g, '<em>$1</em>')
-        .replace(/`(.*?)`/g, '<code>$1</code>');
-    }
-
-    messageInput.focus();
+## PENTING:
+- Gunakan **4 desimal** untuk semua angka
+- Gunakan **tabel markdown** untuk semua matriks
+- Gunakan **$...$** untuk rumus matematika
+- Tulis dalam **Bahasa Indonesia**
+- Jelaskan dengan **angka konkret** dari soal user`;
   </script>
+  <script src="../chat-ai.js"></script>
 </body>
 </html>

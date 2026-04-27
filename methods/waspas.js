@@ -40,7 +40,6 @@ let state = {
   prometheeType: 'usual',
 };
 
-const typeDetectionCache = {};
 let debounceTimer = null;
 
 // ===== UTILITY =====
@@ -94,38 +93,7 @@ function setPrecision(mode) {
 
 // setPrometheeType moved to methods/promethee.js
 
-// ===== AI TYPE DETECTION =====
-async function detectTypeWithAI(name) {
-  const cacheKey = name.toLowerCase().trim();
-  if (typeDetectionCache[cacheKey]) return typeDetectionCache[cacheKey];
-
-  try {
-    const response = await fetch('../api/detect-type', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: name })
-    });
-
-    if (!response.ok) {
-      console.warn('API error, using fallback');
-      return detectTypeFallback(name);
-    }
-
-    const data = await response.json();
-    if (data.success && data.type) {
-      typeDetectionCache[cacheKey] = data.type;
-      return data.type;
-    }
-    return detectTypeFallback(name);
-  } catch (error) {
-    console.warn('Detect type error:', error.message);
-    return detectTypeFallback(name);
-  }
-}
-
-// Legacy alias removed - use detectTypeWithAI directly
-
-function detectTypeFallback(name) {
+function detectType(name) {
   const lower = name.toLowerCase();
   const costKeywords = [
     'harga', 'biaya', 'jarak', 'waktu', 'pengeluaran', 'ongkos', 'tarif',
@@ -425,9 +393,9 @@ function onCritNameChange(j) {
     costBtn.disabled = true;
     benefitBtn.disabled = true;
     clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(async function () {
+    debounceTimer = setTimeout(function () {
       try {
-        var detected = await detectTypeWithAI(name);
+        var detected = detectType(name);
         setType(j, detected);
       } catch (e) {
         setType(j, 'benefit');

@@ -10,6 +10,10 @@
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="../chat-style.css">
   <link rel="icon" type="image/png" href="../img/icon-spk.PNG">
+  <!-- Markdown & Math Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
 </head>
 <body>
   <!-- Animated background -->
@@ -32,6 +36,7 @@
         <h1>AI Chat - AHP</h1>
         <span class="method-badge">Analytical Hierarchy Process</span>
       </div>
+      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus riwayat chat">Hapus Chat</button>
     </header>
 
     <!-- Chat Messages Area -->
@@ -106,189 +111,61 @@
     </footer>
   </div>
 
-  <script>
+<script>
     const METHOD_ID = 'ahp';
     const METHOD_NAME = 'AHP';
     const METHOD_FULL_NAME = 'Analytical Hierarchy Process';
-    
-    let uploadedImageData = null;
-    let chatHistory = [];
+    const SYSTEM_PROMPT = `Kamu adalah ahli Sistem Pendukung Keputusan (SPK) metode AHP (Analytical Hierarchy Process).
 
-    // Auto-resize textarea
-    const messageInput = document.getElementById('message-input');
-    messageInput.addEventListener('input', function() {
-      this.style.height = 'auto';
-      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
-    });
+## CARA PENYELESAIAN AHP:
 
-    function handleKeyDown(event) {
-      if (event.key === 'Enter' && !event.shiftKey) {
-        event.preventDefault();
-        sendMessage();
-      }
-    }
+### Langkah 1 — Matriks Perbandingan Berpasangan
+Skala Saaty (1-9):
+- 1 = sama penting
+- 3 = sedikit lebih penting
+- 5 = lebih penting
+- 7 = sangat lebih penting
+- 9 = mutlak lebih penting
+- 1/3, 1/5, 1/7, 1/9 = kebalikannya
 
-    function handleImageUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
+Buat tabel matriks perbandingan:
+| | K1 | K2 | ... | Jumlah |
+|---|----|----|-----|--------|
+| K1 | 1 | [nilai] | ... | [sum] |
+| K2 | [1/n] | 1 | ... | [sum] |
+| **Jumlah** | [sum kolom] | [sum kolom] | ... | |
 
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        uploadedImageData = e.target.result;
-        const preview = document.getElementById('image-preview');
-        preview.src = e.target.result;
-        document.getElementById('image-preview-container').style.display = 'flex';
-      };
-      reader.readAsDataURL(file);
-    }
+### Langkah 2 — Matriks Normalisasi
+Rumus: Normalisasi = nilai / jumlah kolom
 
-    function removeImage() {
-      uploadedImageData = null;
-      document.getElementById('image-preview-container').style.display = 'none';
-      document.getElementById('image-input').value = '';
-    }
+Tampilkan tabel dengan kolom **Jumlah** dan **Prioritas** (rata-rata baris).
 
-    function sendQuickPrompt(text) {
-      document.getElementById('message-input').value = text;
-      sendMessage();
-    }
+### Langkah 3 — Prioritas Kriteria
+Rumus: Prioritas = rata-rata setiap baris normalisasi
 
-    async function sendMessage() {
-      const message = messageInput.value.trim();
-      const model = document.getElementById('ai-model-select').value;
-      const image = uploadedImageData;
+### Langkah 4 — Perhitungan CR (Consistency Ratio)
+Rumus:
+- $\\lambda_{max} = \\frac{\\sum (Jumlah Per Baris)}{n}$
+- $CI = \\frac{\\lambda_{max} - n}{n-1}$
+- $CR = \\frac{CI}{RI}$
 
-      if (!message && !image) return;
+**IR (Random Index)**: n=3 → 0.58, n=4 → 0.90, n=5 → 1.12, n=6 → 1.24, n=7 → 1.32
 
-      // Add user message to chat
-      addMessage('user', message, image);
-      
-      // Clear input
-      messageInput.value = '';
-      messageInput.style.height = 'auto';
-      removeImage();
+**VALIDASI**: CR < 0.1 → konsisten ✓ | CR ≥ 0.1 → tidak konsisten ✗
 
-      // Show loading
-      const loadingId = addMessage('ai', 'loading');
+### Langkah 5 — Matriks Nilai SubKriteria
+Rumus: Prioritas SubKriteria = $\\frac{Prioritas}{Prioritas Terbesar}$
 
-      try {
-        const response = await fetch('../api/ask-ai', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question: message,
-            image: image,
-            model: model,
-            method: METHOD_ID,
-            methodInfo: {
-              name: METHOD_NAME,
-              fullName: METHOD_FULL_NAME
-            },
-            history: chatHistory.slice(-6)
-          })
-        });
+### Langkah 6 — Ranking Alternatif
+Gunakan bobot AHP untuk menghitung nilai alternatif.
 
-        if (!response.ok) {
-          throw new Error('API error: ' + response.status);
-        }
-
-        const data = await response.json();
-
-        if (data.success) {
-          updateMessage(loadingId, data.answer, model);
-          chatHistory.push({ role: 'user', content: message || 'Image question' });
-          chatHistory.push({ role: 'assistant', content: data.answer });
-        } else {
-          throw new Error(data.error || 'Unknown error');
-        }
-      } catch (error) {
-        updateMessage(loadingId, 'Error: ' + error.message);
-      }
-    }
-
-    function addMessage(type, content, image = null) {
-      const chatMessages = document.getElementById('chat-messages');
-      const messageId = 'msg-' + Date.now();
-      
-      const messageDiv = document.createElement('div');
-      messageDiv.className = 'chat-message ' + (type === 'user' ? 'user-message' : 'ai-message');
-      messageDiv.id = messageId;
-
-      if (type === 'user') {
-        messageDiv.innerHTML = `
-          <div class="message-content">
-            ${image ? '<img src="' + image + '" class="message-image">' : ''}
-            ${content ? '<p>' + escapeHtml(content) + '</p>' : ''}
-          </div>
-        `;
-      } else if (content === 'loading') {
-        messageDiv.innerHTML = `
-          <div class="ai-avatar-small">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div class="message-content">
-            <div class="loading-dots">
-              <span></span><span></span><span></span>
-            </div>
-          </div>
-        `;
-      } else {
-        messageDiv.innerHTML = `
-          <div class="ai-avatar-small">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div class="message-content">
-            <div class="ai-text">${formatResponse(content)}</div>
-            ${model ? '<span class="model-tag">' + model + '</span>' : ''}
-          </div>
-        `;
-      }
-
-      chatMessages.appendChild(messageDiv);
-      chatMessages.scrollTop = chatMessages.scrollHeight;
-
-      return messageId;
-    }
-
-    function updateMessage(messageId, content, model = null) {
-      const messageDiv = document.getElementById(messageId);
-      if (!messageDiv) return;
-
-      messageDiv.innerHTML = `
-        <div class="ai-avatar-small">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-            <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        </div>
-        <div class="message-content">
-          <div class="ai-text">${formatResponse(content)}</div>
-          ${model ? '<span class="model-tag">' + model + '</span>' : ''}
-        </div>
-      `;
-    }
-
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function formatResponse(text) {
-      return text
-        .replace(/\n/g, '<br>')
-        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*(.*?)\*/g, '<em>$1</em>')
-        .replace(/`(.*?)`/g, '<code>$1</code>');
-    }
-
-    messageInput.focus();
+## PENTING:
+- Gunakan **4 desimal** untuk semua angka
+- Gunakan **tabel markdown** untuk matriks
+- Gunakan **$...$** untuk rumus
+- Tulis dalam **Bahasa Indonesia**
+- Jika CR > 0.1, BERITAHU user bahwa tidak konsisten`;
   </script>
+  <script src="../chat-ai.js"></script>
 </body>
 </html>
