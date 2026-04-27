@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title id="page-title">SPK Calculator - ELECTRE | Sistem Pendukung Keputusan</title>
+    <meta
+      name="description"
+      content="Kalkulator SPK metode ELECTRE (Elimination Et Choix Traduisant la Realité) dengan concordance dan discordance analysis."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/png" href="../img/icon-spk.PNG" />
+    <link rel="stylesheet" href="../style.css" />
+  </head>
+
+  <body>
+    <!-- Animated background -->
+    <div class="bg-orbs" aria-hidden="true">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="logo">
+          <a
+            href="../index.html"
+            class="back-home-btn"
+            title="Kembali ke Menu Metode"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M19 12H5M12 19l-7-7 7-7"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </a>
+          <div class="logo-icon">
+            <img src="../img/icon-spk.PNG" alt="SPK" />
+          </div>
+          <div class="logo-text">
+            <span class="logo-main" id="header-method-name">SPK Calculator - ELECTRE</span>
+            <span class="logo-sub" id="header-method-full">Elimination Et Choix Traduisant la Realité</span>
+          </div>
+        </div>
+        <div class="header-badge">
+          <span class="badge-dot"></span>
+          Kalkulator Akademik
+        </div>
+      </div>
+    </header>
+
+    <!-- Main App -->
+    <main class="app-container" id="app">
+      <!-- Step Indicator -->
+      <nav class="step-nav" aria-label="Langkah Progress">
+        <div class="step-track">
+          <div class="step-item active" id="step-indicator-1" data-step="1">
+            <div class="step-circle">
+              <span class="step-num">1</span>
+              <svg class="step-check" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3 8l3.5 3.5L13 4"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <span class="step-label" id="step-label-1">Konfigurasi</span>
+          </div>
+          <div class="step-line" id="step-line-1"></div>
+          <div class="step-item" id="step-indicator-2" data-step="2">
+            <div class="step-circle">
+              <span class="step-num">2</span>
+              <svg class="step-check" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3 8l3.5 3.5L13 4"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <span class="step-label" id="step-label-2">Kriteria &amp; Bobot</span>
+          </div>
+          <div class="step-line" id="step-line-2"></div>
+          <div class="step-item" id="step-indicator-3" data-step="3">
+            <div class="step-circle">
+              <span class="step-num">3</span>
+              <svg class="step-check" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3 8l3.5 3.5L13 4"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <span class="step-label" id="step-label-3">Matriks Nilai</span>
+          </div>
+          <div class="step-line" id="step-line-3"></div>
+          <div class="step-item" id="step-indicator-4" data-step="4">
+            <div class="step-circle">
+              <span class="step-num">4</span>
+              <svg class="step-check" viewBox="0 0 16 16" fill="none">
+                <path
+                  d="M3 8l3.5 3.5L13 4"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <span class="step-label" id="step-label-4">Data &amp; Hasil</span>
+          </div>
+        </div>
+      </nav>
+
+      <!-- ===== STEP 1: Konfigurasi ===== -->
+      <section class="step-panel active" id="step-1">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div class="card-icon icon-purple">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div>
+              <h1 class="card-title">Konfigurasi Awal</h1>
+              <p class="card-desc" id="step1-desc">
+                Tentukan jumlah alternatif dan kriteria untuk memulai
+                perhitungan.
+              </p>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label" for="num-alternatives">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                  <circle
+                    cx="9"
+                    cy="7"
+                    r="4"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                Jumlah Alternatif (A)
+              </label>
+              <div class="number-input-wrapper">
+                <button
+                  class="num-btn"
+                  id="dec-alt"
+                  onclick="adjustNum('num-alternatives', -1)"
+                  aria-label="Kurangi alternatif"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  id="num-alternatives"
+                  class="form-input num-input"
+                  value="3"
+                  min="2"
+                  max="20"
+                />
+                <button
+                  class="num-btn"
+                  id="inc-alt"
+                  onclick="adjustNum('num-alternatives', 1)"
+                  aria-label="Tambah alternatif"
+                >
+                  +
+                </button>
+              </div>
+              <span class="form-hint"
+                >Contoh: A1, A2, A3 … (min: 2, maks: 20)</span
+              >
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="num-criteria">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9 11H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1z"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M20 3h-5a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                </svg>
+                Jumlah Kriteria (C)
+              </label>
+              <div class="number-input-wrapper">
+                <button
+                  class="num-btn"
+                  id="dec-crit"
+                  onclick="adjustNum('num-criteria', -1)"
+                  aria-label="Kurangi kriteria"
+                >
+                  −
+                </button>
+                <input
+                  type="number"
+                  id="num-criteria"
+                  class="form-input num-input"
+                  value="3"
+                  min="2"
+                  max="15"
+                />
+                <button
+                  class="num-btn"
+                  id="inc-crit"
+                  onclick="adjustNum('num-criteria', 1)"
+                  aria-label="Tambah kriteria"
+                >
+                  +
+                </button>
+              </div>
+              <span class="form-hint"
+                >Contoh: C1, C2, C3 … (min: 2, maks: 15)</span
+              >
+            </div>
+          </div>
+
+          <!-- Method-specific parameters -->
+          <div id="method-params" style="display: none"></div>
+
+          <div class="form-group" style="margin-bottom: 2rem">
+            <label class="form-label">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Metode Pemrosesan Angka Komputer (Presisi)
+            </label>
+            <div
+              class="type-toggle"
+              style="
+                display: flex;
+                width: 100%;
+                border-radius: var(--radius-md);
+              "
+            >
+              <button
+                class="type-btn active-benefit"
+                id="prec-manual"
+                onclick="setPrecision('manual')"
+                type="button"
+                style="flex: 1; padding: 0.8rem; text-align: left"
+              >
+                Langkah Manual (Pembulatan 4 Desimal)<br />
+                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
+                  >Komputer mencatat memori 0.3333 murni (Hasil cocok dengan
+                  kertas kalkulator)</span
+                >
+              </button>
+              <button
+                class="type-btn"
+                id="prec-manual3"
+                onclick="setPrecision('manual3')"
+                type="button"
+                style="flex: 1; padding: 0.8rem; text-align: left"
+              >
+                Langkah Manual (Pembulatan 3 Desimal)<br />
+                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
+                  >Komputer mencatat memori 0.333 murni (Hasil cocok dengan
+                  perhitungan 3 angka desimal)</span
+                >
+              </button>
+              <button
+                class="type-btn"
+                id="prec-max"
+                onclick="setPrecision('max')"
+                type="button"
+                style="flex: 1; padding: 0.8rem; text-align: left"
+              >
+                Float Sistem (Akurasi Tinggi Komputer)<br />
+                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
+                  >Komputer mencatat memori 0.333333... murni (Secara angka
+                  pasti lebih akurat)</span
+                >
+              </button>
+            </div>
+          </div>
+
+          <!-- Preview -->
+          <div class="preview-box" id="config-preview">
+            <div class="preview-title">Preview Konfigurasi</div>
+            <div class="preview-chips" id="preview-chips"></div>
+          </div>
+
+          <div class="btn-row">
+            <button
+              class="btn btn-primary"
+              id="btn-to-step2"
+              onclick="goToStep(2)"
+            >
+              Lanjutkan ke Konfigurasi Kriteria
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M5 12h14M12 5l7 7-7 7"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== STEP 2: Kriteria & Bobot ===== -->
+      <section class="step-panel" id="step-2">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div class="card-icon icon-cyan">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-title" id="step2-title">Kriteria &amp; Bobot</h2>
+              <p class="card-desc" id="step2-desc">
+                Isi nama, sifat (Cost/Benefit), dan bobot untuk setiap kriteria.
+              </p>
+            </div>
+          </div>
+
+          <!-- Criteria table with weight validator -->
+          <div id="criteria-section">
+            <div class="criteria-table-wrapper" id="criteria-table-wrapper">
+              <!-- Generated by JS -->
+            </div>
+
+            <!-- Weight validation bar and auto-distribute button -->
+            <div
+              style="
+                display: flex;
+                gap: 1rem;
+                flex-wrap: wrap;
+                align-items: stretch;
+              "
+            >
+              <div
+                class="weight-validator"
+                id="weight-validator"
+                style="flex: 1; min-width: 250px; margin: 0"
+              >
+                <div class="wv-header">
+                  <span class="wv-label">Total Bobot:</span>
+                  <span class="wv-value" id="wv-total">0.0000</span>
+                  <span class="wv-target">(Target: 1.0000)</span>
+                </div>
+                <div class="wv-bar-track">
+                  <div class="wv-bar-fill" id="wv-bar"></div>
+                </div>
+                <div class="wv-status" id="wv-status"></div>
+              </div>
+
+              <button
+                class="btn btn-ghost"
+                onclick="autoDistributeWeights()"
+                title="Bagi rata ke semua kriteria agar total pas 1.0"
+                style="
+                  flex-shrink: 0;
+                  display: flex;
+                  flex-direction: column;
+                  justify-content: center;
+                  align-items: center;
+                  border-style: dashed;
+                  padding: 0.5rem 1.25rem;
+                  background: rgba(139, 92, 246, 0.05);
+                "
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  style="color: var(--purple-light)"
+                >
+                  <circle
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="2"
+                  />
+                  <path
+                    d="M8 12h8M12 8v8"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span
+                  style="
+                    font-size: 0.7rem;
+                    margin-top: 0.4rem;
+                    color: var(--purple-light);
+                    font-weight: 600;
+                  "
+                  >Bagi Rata Bobot</span
+                >
+              </button>
+            </div>
+          </div>
+
+          <div class="btn-row" id="normal-btn-row">
+            <button class="btn btn-ghost" onclick="goToStep(1)">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M19 12H5M12 19l-7-7 7-7"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+              Kembali
+            </button>
+            <button
+              class="btn btn-primary"
+              id="btn-to-step3"
+              onclick="goToStep(3)"
+              disabled
+            >
+              Lanjutkan ke Matriks Nilai
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M5 12h14M12 5l7 7-7 7"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== STEP 3: Matriks Nilai Alternatif ===== -->
+      <section class="step-panel" id="step-3">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div class="card-icon icon-emerald">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-title">Matriks Nilai Alternatif</h2>
+              <p class="card-desc">
+                Masukkan nilai untuk setiap alternatif pada setiap kriteria.
+              </p>
+            </div>
+          </div>
+
+          <div id="matrix-table-wrapper" style="margin-bottom: 1.5rem;">
+            <!-- Matrix table will be generated here -->
+          </div>
+
+          <div class="btn-row" style="margin-top: 1.5rem;">
+            <button class="btn btn-ghost" onclick="goToStep(2); return false;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Kembali
+            </button>
+            <button class="btn btn-success" onclick="calculateAndShowResults()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Hitung & Lihat Hasil
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== STEP 4: Hasil Perhitungan ===== -->
+      <section class="step-panel" id="step-4">
+        <div class="card glass-card">
+          <div class="card-header">
+            <div class="card-icon icon-green">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div>
+              <h2 class="card-title">Hasil Perhitungan Detail & Ranking</h2>
+              <p class="card-desc">Tabel detail perhitungan dan ranking alternatif.</p>
+            </div>
+          </div>
+
+          <div id="results-table-container"></div>
+
+          <div class="btn-row" style="margin-top: 1.5rem;">
+            <button class="btn btn-ghost" onclick="goToStep(3); return false;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Kembali ke Data
+            </button>
+            <button class="btn btn-success" onclick="resetApp()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path d="M1 4v6h6M23 20v-6h-6M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Mulai Ulang
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer -->
+      <footer class="site-footer">
+        <p>&copy; 2026 <strong>Mas Tomi</strong>. All Rights Reserved.</p>
+        <p>SPK Calculator &mdash; Sistem Pendukung Keputusan Multi-Metode</p>
+        <p class="footer-sub">
+          Semua perhitungan dilakukan secara transparan dengan presisi.
+        </p>
+      </footer>
+
+      <!-- Method override + Core app logic + Method-specific module -->
+      
+      
+      <script src="electre.js"></script>
+      <script src="../pwa.js"></script>
+    </main>
+  </body>
+</html>

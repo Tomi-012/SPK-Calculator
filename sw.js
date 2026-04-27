@@ -1,30 +1,20 @@
-var CACHE_NAME = 'spk-calc-v2';
-var ASSETS_TO_CACHE = [
-  './',
-  './index.html',
-  './calculator.html',
-  './app.js',
+var CACHE_NAME = 'spk-calc-v3';
+
+// Only pre-cache static assets that rarely change
+// HTML and JS files are fetched from network first (see fetch handler)
+var STATIC_ASSETS = [
   './style.css',
   './manifest.json',
-  './pwa.js',
-  './img/icon-spk.PNG',
-  './methods/saw.js',
-  './methods/wp.js',
-  './methods/ahp.js',
-  './methods/topsis.js',
-  './methods/moora.js',
-  './methods/vikor.js',
-  './methods/promethee.js',
-  './methods/electre.js',
-  './methods/waspas.js',
-  './methods/smart.js'
+  './img/icon-spk.PNG'
 ];
 
-// Install: cache all assets
+// Install: cache only truly static assets
 self.addEventListener('install', function(event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(ASSETS_TO_CACHE);
+      return cache.addAll(STATIC_ASSETS).catch(function(err) {
+        console.warn('Some static assets failed to cache:', err);
+      });
     })
   );
   self.skipWaiting();
@@ -47,7 +37,9 @@ self.addEventListener('activate', function(event) {
   );
 });
 
-// Fetch: network-first for HTML, cache-first for assets
+// Fetch strategy:
+// - HTML + JS: Network-first (always get latest version, critical for updates)
+// - Other assets (CSS, images): Cache-first (fast + offline)
 self.addEventListener('fetch', function(event) {
   var url = new URL(event.request.url);
 
@@ -61,12 +53,19 @@ self.addEventListener('fetch', function(event) {
     return;
   }
 
-  // HTML pages: network-first (always get latest version)
+  // Only handle GET requests
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
   var isHTML = event.request.mode === 'navigate' ||
     url.pathname.endsWith('.html') ||
     url.pathname === '/' || url.pathname === './';
 
-  if (isHTML) {
+  var isJS = url.pathname.endsWith('.js');
+
+  // HTML and JS: network-first (always get latest version)
+  if (isHTML || isJS) {
     event.respondWith(
       fetch(event.request).then(function(response) {
         // Cache the fresh copy
@@ -76,21 +75,21 @@ self.addEventListener('fetch', function(event) {
         });
         return response;
       }).catch(function() {
-        // Offline: serve cached HTML
+        // Offline: serve cached version
         return caches.match(event.request).then(function(cached) {
-          return cached || caches.match('./index.html');
+          return cached || (isHTML ? caches.match('./index.html') : new Response('', { status: 404 }));
         });
       })
     );
     return;
   }
 
-  // Static assets: cache-first (fast + offline)
+  // Static assets (CSS, images, manifest): cache-first (fast + offline)
   event.respondWith(
     caches.match(event.request).then(function(cached) {
       if (cached) return cached;
       return fetch(event.request).then(function(response) {
-        if (event.request.method === 'GET' && response.status === 200) {
+        if (response.status === 200) {
           var responseClone = response.clone();
           caches.open(CACHE_NAME).then(function(cache) {
             cache.put(event.request, responseClone);
