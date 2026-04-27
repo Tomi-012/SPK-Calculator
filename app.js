@@ -320,17 +320,17 @@ function goToStep(targetStep) {
   }
 
   if (targetStep === 3) {
+    var step3 = document.getElementById('step-3');
+    var step3NonAhp = document.getElementById('step-3-non-ahp');
     if (METHOD.useAHP) {
-      // Show AHP step 3, hide non-AHP step 3
-      document.getElementById('step-3').style.display = '';
-      document.getElementById('step-3-non-ahp').style.display = 'none';
+      step3.classList.add('active');
+      step3NonAhp.classList.remove('active');
       if (!state.ahpSubKriteriaRanges || state.ahpSubKriteriaRanges.length === 0) {
         goToAHPSubKriteriaStep();
       }
     } else {
-      // Show non-AHP step 3, hide AHP step 3
-      document.getElementById('step-3').style.display = 'none';
-      document.getElementById('step-3-non-ahp').style.display = '';
+      step3.classList.remove('active');
+      step3NonAhp.classList.add('active');
       if (!collectCriteriaData()) return;
       buildMatrixTable();
     }
