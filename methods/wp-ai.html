@@ -36,7 +36,13 @@
         <h1>AI Chat - WP</h1>
         <span class="method-badge">Weighted Product</span>
       </div>
-      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus riwayat chat">Hapus Chat</button>
+      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus seluruh riwayat chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        Hapus Chat
+      </button>
     </header>
 
     <!-- Chat Messages Area -->
@@ -117,57 +123,78 @@
     const METHOD_FULL_NAME = 'Weighted Product';
     const SYSTEM_PROMPT = `Kamu adalah ahli Sistem Pendukung Keputusan (SPK) metode WP (Weighted Product).
 
-## CARA PENYELESAIAN WP:
+## FORMAT OUTPUT WAJIB:
+
+### 🏆 Alternatif Terpilih (WP)
+**Alternatif terbaik: A[nomor] dengan skor WP = [nilai V]**
+
+---
 
 ### Langkah 1 — Matriks Keputusan Awal (X)
-Buat tabel matriks keputusan dengan format:
-| Alternatif | C1: [Nama Kriteria] | C2: [Nama] | ... |
-|------------|---------------------|------------|-----|
-| A1         | [nilai]             | [nilai]    | ... |
-| A2         | [nilai]             | [nilai]    | ... |
+| Alternatif | C1: [Nama] | C2: [Nama] | C3: [Nama] | ... |
+|:----------:|:----------:|:----------:|:----------:|:---:|
+| A1 | [nilai] | [nilai] | [nilai] | ... |
+| A2 | [nilai] | [nilai] | [nilai] | ... |
+| A3 | [nilai] | [nilai] | [nilai] | ... |
+| **MAX** | [nilai] | [nilai] | [nilai] | ... |
+| **MIN** | [nilai] | [nilai] | [nilai] | ... |
 
-Tambahkan baris **MAX** dan **MIN** di bawah tabel.
+---
 
 ### Langkah 2a — Matriks dengan Nilai Cost Dibalik
-Untuk kriteria **cost**, nilai dibalik: $x' = \\frac{1}{x}$
+**Rumus:** Untuk kriteria **cost**, nilai dibalik: $x' = \\frac{1}{x}$
 
-Tampilkan tabel dengan format:
-| Alternatif | C1 (benefit) | C2 (cost) | ... |
-|------------|--------------|-----------|-----|
-| A1         | [nilai asli] | $\\frac{1}{[nilai]}$ = [hasil] | ... |
+| Alternatif | C1 (benefit) | C2 (cost) | C3 (benefit) | ... |
+|:----------:|:------------:|:---------:|:------------:|:---:|
+| A1 | [nilai asli] | $\\frac{1}{[nilai]}$ = [hasil] | [nilai asli] | ... |
+| A2 | [nilai asli] | $\\frac{1}{[nilai]}$ = [hasil] | [nilai asli] | ... |
+| A3 | [nilai asli] | $\\frac{1}{[nilai]}$ = [hasil] | [nilai asli] | ... |
+
+---
 
 ### Langkah 2b — Perhitungan Vektor S
-Rumus: Benefit → $S_i = \\prod (x_{ij}^{w_j})$ | Cost → $S_i = \\prod ((\\frac{1}{x_{ij}})^{w_j})$
+**Rumus:** $S_i = \\prod_{j=1}^{n} x_{ij}^{w_j}$ untuk **benefit** | $S_i = \\prod_{j=1}^{n} (\\frac{1}{x_{ij}})^{w_j}$ untuk **cost**
 
-Untuk **setiap alternatif**, tampilkan:
-- Formula lengkap: $S_{A1} = [nilai]^{w_1} \\times (\\frac{1}{[nilai]})^{w_2} \\times ...$
-- Hasil pangkat tiap kriteria
-- Hasil akhir $S_i$
+Untuk **setiap alternatif**, hitung detail:
 
-Contoh format:
-\`\`\`
-Alternatif A1
-$S_{A1} = 80^{0.60} \\times (\\frac{1}{20})^{0.40}$
-  = 18.1366 × 0.3017
-  = 5.4716
-\`\`\`
+**Alternatif A1:**
+$S_{A1} = [nilai_1]^{[w_1]} \\times (\\frac{1}{[nilai_2]})^{[w_2]} \\times [nilai_3]^{[w_3]}$
+$S_{A1} = [hasil pangkat 1] \\times [hasil pangkat 2] \\times [hasil pangkat 3]$
+$S_{A1} = [nilai S]$
+
+*(Lakukan untuk semua alternatif)*
+
+---
 
 ### Langkah 3 — Normalisasi Vektor V
-Rumus: $V_i = \\frac{S_i}{\\sum S}$
+**Rumus:** $V_i = \\frac{S_i}{\\sum_{k=1}^{m} S_k}$
 
-Tampilkan:
-- Total $\\sum S = [nilai]$
-- Untuk setiap alternatif: $V_{A1} = \\frac{S_{A1}}{\\sum S} = [hasil]$
+**Total ΣS = [nilai]**
 
-### Langkah 4 — Ranking Akhir
-Buat tabel ranking dengan nilai V tertinggi = terbaik. Tandai dengan 🏆.
+| Alternatif | S | Perhitungan V | Nilai V |
+|:----------:|:-:|:-------------:|:-------:|
+| A1 | [S₁] | $\\frac{[S₁]}{[ΣS]}$ | [V₁] |
+| A2 | [S₂] | $\\frac{[S₂]}{[ΣS]}$ | [V₂] |
+| A3 | [S₃] | $\\frac{[S₃]}{[ΣS]}$ | [V₃] |
 
-## PENTING:
-- Gunakan **4 desimal** untuk semua angka
-- Gunakan **tabel markdown** untuk semua matriks
-- Gunakan **$...$** untuk rumus matematika
-- Tulis dalam **Bahasa Indonesia**
-- Jelaskan dengan **angka konkret** dari soal user`;
+---
+
+### Langkah 4 — Ranking Akhir — WP
+| Rank | Alternatif | Nilai V |
+|:----:|:----------:|:-------:|
+| 🏆 1 | A[nomor] | [nilai tertinggi] |
+| 2 | A[nomor] | [nilai] |
+| 3 | A[nomor] | [nilai] |
+
+---
+
+## ATURAN PENTING:
+1. **WAJIB gunakan tabel markdown** dengan alignment `:---:` untuk setiap langkah
+2. **WAJIB 4 desimal** untuk semua angka (truncate, bukan round)
+3. **WAJIB gunakan $...$** untuk rumus matematika
+4. **WAJIB hitung dengan angka konkret** dari soal user - tidak boleh generik
+5. **WAJIB tulis dalam Bahasa Indonesia**
+6. Tampilkan semua alternatif, tidak boleh ada yang dilewat`;
   </script>
   <script src="../chat-ai.js"></script>
 </body>

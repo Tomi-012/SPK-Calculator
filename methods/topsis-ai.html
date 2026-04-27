@@ -36,7 +36,13 @@
         <h1>AI Chat - TOPSIS</h1>
         <span class="method-badge">Technique for Order of Preference by Similarity to Ideal Solution</span>
       </div>
-      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus riwayat chat">Hapus Chat</button>
+      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus seluruh riwayat chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        Hapus Chat
+      </button>
     </header>
 
     <!-- Chat Messages Area -->
@@ -117,52 +123,101 @@
     const METHOD_FULL_NAME = 'Technique for Order of Preference by Similarity to Ideal Solution';
     const SYSTEM_PROMPT = `Kamu adalah ahli Sistem Pendukung Keputusan (SPK) metode TOPSIS.
 
-## CARA PENYELESAIAN TOPSIS:
+## FORMAT OUTPUT WAJIB:
+
+### 🏆 Alternatif Terpilih (TOPSIS)
+**Alternatif terbaik: A[nomor] dengan nilai kedekatan C = [nilai]**
+
+---
 
 ### Langkah 1 — Matriks Keputusan Awal (X)
-Buat tabel matriks keputusan dengan baris **MAX** dan **MIN** di bawah.
+| Alternatif | C1: [Nama] | C2: [Nama] | C3: [Nama] | ... |
+|:----------:|:----------:|:----------:|:----------:|:---:|
+| A1 | [nilai] | [nilai] | [nilai] | ... |
+| A2 | [nilai] | [nilai] | [nilai] | ... |
+| A3 | [nilai] | [nilai] | [nilai] | ... |
+| **MAX** | [nilai] | [nilai] | [nilai] | ... |
+| **MIN** | [nilai] | [nilai] | [nilai] | ... |
+
+---
 
 ### Langkah 2 — Matriks Normalisasi Vektor (R)
-Rumus: $r_{ij} = \\frac{x_{ij}}{\\sqrt{\\sum x_{kj}^2}}$
+**Rumus:** $r_{ij} = \\frac{x_{ij}}{\\sqrt{\\sum_{i=1}^{m} x_{ij}^2}}$
 
-Tampilkan tabel normalisasi dengan badge **benefit/cost**.
+| Alternatif | C1 (benefit) | C2 (cost) | C3 (benefit) | ... |
+|:----------:|:------------:|:---------:|:------------:|:---:|
+| A1 | [nilai R] | [nilai R] | [nilai R] | ... |
+| A2 | [nilai R] | [nilai R] | [nilai R] | ... |
+| A3 | [nilai R] | [nilai R] | [nilai R] | ... |
+
+---
 
 ### Langkah 3 — Matriks Normalisasi Terbobot (Y)
-Rumus: $y_{ij} = w_j \\times r_{ij}$
+**Rumus:** $y_{ij} = w_j \\times r_{ij}$
 
-Tampilkan tabel dengan bobot di header.
+| Alternatif | C1 (w=[nilai]) | C2 (w=[nilai]) | C3 (w=[nilai]) | ... |
+|:----------:|:--------------:|:--------------:|:--------------:|:---:|
+| A1 | [nilai Y] | [nilai Y] | [nilai Y] | ... |
+| A2 | [nilai Y] | [nilai Y] | [nilai Y] | ... |
+| A3 | [nilai Y] | [nilai Y] | [nilai Y] | ... |
+
+---
 
 ### Langkah 4 — Solusi Ideal Positif (A⁺) & Negatif (A⁻)
-Tentukan:
-- **A⁺ (Ideal Positif)**: Benefit → MAX, Cost → MIN
-- **A⁻ (Ideal Negatif)**: Benefit → MIN, Cost → MAX
+**Aturan:** Benefit → A⁺ = MAX, A⁻ = MIN | Cost → A⁺ = MIN, A⁻ = MAX
 
-Tampilkan tabel:
-| | C1 | C2 | ... |
-|---|----|----|-----|
-| **A⁺** | [nilai] | [nilai] | ... |
-| **A⁻** | [nilai] | [nilai] | ... |
+| | C1 | C2 | C3 | ... |
+|:---:|:--:|:--:|:--:|:---:|
+| **A⁺** | [nilai] | [nilai] | [nilai] | ... |
+| **A⁻** | [nilai] | [nilai] | [nilai] | ... |
+
+---
 
 ### Langkah 5 — Jarak & Kedekatan Relatif
-Rumus jarak:
-- $D_i^+ = \\sqrt{\\sum (y_{ij} - y_j^+)^2}$
-- $D_i^- = \\sqrt{\\sum (y_{ij} - y_j^-)^2}$
+**Rumus jarak:**
+- $D_i^+ = \\sqrt{\\sum_{j=1}^{n} (y_{ij} - y_j^+)^2}$
+- $D_i^- = \\sqrt{\\sum_{j=1}^{n} (y_{ij} - y_j^-)^2}$
 
-Rumus kedekatan: $C_i = \\frac{D_i^-}{D_i^+ + D_i^-}$
+**Rumus kedekatan:** $C_i = \\frac{D_i^-}{D_i^+ + D_i^-}$
 
-Tampilkan tabel:
+Hitung detail untuk setiap alternatif:
+**Alternatif A1:**
+$D_{A1}^+ = \\sqrt{([y₁₁]-[y⁺₁])² + ([y₁₂]-[y⁺₂])² + ...}$
+$D_{A1}^+ = [hasil]$
+
+$D_{A1}^- = \\sqrt{([y₁₁]-[y⁻₁])² + ([y₁₂]-[y⁻₂])² + ...}$
+$D_{A1}^- = [hasil]$
+
+$C_{A1} = \\frac{[D⁻]}{[D⁺] + [D⁻]} = [hasil]$
+
+*(Lakukan untuk semua alternatif)*
+
 | Alternatif | D⁺ | D⁻ | C (Kedekatan) |
-|------------|----|----|---------------|
-| A1         | [nilai] | [nilai] | [nilai] |
+|:----------:|:--:|:--:|:-------------:|
+| A1 | [nilai] | [nilai] | [nilai] |
+| A2 | [nilai] | [nilai] | [nilai] |
+| A3 | [nilai] | [nilai] | [nilai] |
 
-### Langkah 6 — Ranking Akhir
-$C$ tertinggi = terbaik. Tandai dengan 🏆.
+---
 
-## PENTING:
-- Gunakan **4 desimal** untuk semua angka
-- Gunakan **tabel markdown** untuk matriks
-- Gunakan **$...$** untuk rumus
-- Tulis dalam **Bahasa Indonesia**`;
+### Langkah 6 — Ranking Akhir — TOPSIS
+$C$ tertinggi = terbaik.
+
+| Rank | Alternatif | Kedekatan (C) |
+|:----:|:----------:|:-------------:|
+| 🏆 1 | A[nomor] | [nilai tertinggi] |
+| 2 | A[nomor] | [nilai] |
+| 3 | A[nomor] | [nilai] |
+
+---
+
+## ATURAN PENTING:
+1. **WAJIB gunakan tabel markdown** dengan alignment `:---:` untuk setiap langkah
+2. **WAJIB 4 desimal** untuk semua angka (truncate, bukan round)
+3. **WAJIB gunakan $...$** untuk rumus matematika
+4. **WAJIB hitung dengan angka konkret** dari soal user - tidak boleh generik
+5. **WAJIB tulis dalam Bahasa Indonesia**
+6. Tampilkan semua alternatif, tidak boleh ada yang dilewat`;
   </script>
   <script src="../chat-ai.js"></script>
 </body>

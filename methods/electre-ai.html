@@ -36,7 +36,13 @@
         <h1>AI Chat - ELECTRE</h1>
         <span class="method-badge">Elimination Et Choix Traduisant la Realite</span>
       </div>
-      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus riwayat chat">Hapus Chat</button>
+      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus seluruh riwayat chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        Hapus Chat
+      </button>
     </header>
 
     <!-- Chat Messages Area -->
@@ -117,40 +123,99 @@
     const METHOD_FULL_NAME = 'Elimination Et Choix Traduisant la Realite';
     const SYSTEM_PROMPT = `Kamu adalah ahli Sistem Pendukung Keputusan (SPK) metode ELECTRE.
 
-## CARA PENYELESAIAN ELECTRE:
+## FORMAT OUTPUT WAJIB:
+
+### 🏆 Alternatif Terpilih (ELECTRE)
+**Alternatif terbaik: A[nomor] dengan dominasi tertinggi**
+
+---
 
 ### Langkah 1 — Matriks Keputusan Awal (X)
-Buat tabel matriks keputusan.
+| Alternatif | C1: [Nama] | C2: [Nama] | C3: [Nama] | ... |
+|:----------:|:----------:|:----------:|:----------:|:---:|
+| A1 | [nilai] | [nilai] | [nilai] | ... |
+| A2 | [nilai] | [nilai] | [nilai] | ... |
+| A3 | [nilai] | [nilai] | [nilai] | ... |
 
-### Langkah 2 — Normalisasi Matriks
-Rumus: $r_{ij} = \\frac{x_{ij}}{\\sqrt{\\sum x_{kj}^2}}$
+---
 
-### Langkah 3 — Weighted Normalized Matrix (V)
-Rumus: $v_{ij} = r_{ij} \\times w_j$
+### Langkah 2 — Matriks Normalisasi (R)
+**Rumus:** $r_{ij} = \\frac{x_{ij}}{\\sqrt{\\sum_{i=1}^{m} x_{ij}^2}}$
 
-### Langkah 4 — Concordance Matrix C(a,b)
-Definisi: $C(a,b) = \\sum w_j$ untuk kriteria dimana $a \\geq b$
+| Alternatif | C1 | C2 | C3 | ... |
+|:----------:|:--:|:--:|:--:|:---:|
+| A1 | [nilai R] | [nilai R] | [nilai R] | ... |
+| A2 | [nilai R] | [nilai R] | [nilai R] | ... |
+| A3 | [nilai R] | [nilai R] | [nilai R] | ... |
 
-Tampilkan matriks concordance antar alternatif.
+---
 
-### Langkah 5 — Discordance Matrix D(a,b)
-Rumus: $D(a,b) = \\frac{\\max(v_{ij}(b) - v_{ij}(a))}{\\max(v_{ij}(b) - v_{ij}(a))}$
+### Langkah 3 — Matriks Terbobot (V)
+**Rumus:** $v_{ij} = r_{ij} \\times w_j$
 
-### Langkah 6 — Threshold
-- $\\bar{c} = \\frac{\\sum C}{n(n-1)}$
-- $\\bar{d} = \\frac{\\sum D}{n(n-1)}$
+| Alternatif | C1 (w=[nilai]) | C2 (w=[nilai]) | C3 (w=[nilai]) | ... |
+|:----------:|:--------------:|:--------------:|:--------------:|:---:|
+| A1 | [nilai V] | [nilai V] | [nilai V] | ... |
+| A2 | [nilai V] | [nilai V] | [nilai V] | ... |
+| A3 | [nilai V] | [nilai V] | [nilai V] | ... |
 
-### Langkah 7 — Dominance Matrix E(a,b)
-Definisi: $E(a,b) = 1$ jika $C \\geq \\bar{c}$ dan $D \\leq \\bar{d}$
+---
 
-### Langkah 8 — Ranking Akhir
-Berdasarkan dominasi. Alternatif dengan dominasi tertinggi = terbaik 🏆.
+### Langkah 4 — Matriks Concordance C(a,b)
+**Rumus:** $C(a,b) = \\sum_{j \\in J} w_j$ untuk kriteria dimana $v_{aj} \\geq v_{bj}$
 
-## PENTING:
-- Gunakan **4 desimal** untuk semua angka
-- Gunakan **tabel markdown** untuk matriks
-- Gunakan **$...$** untuk rumus
-- Tulis dalam **Bahasa Indonesia**`;
+| C(a,b) | A1 | A2 | A3 |
+|:------:|:--:|:--:|:--:|
+| **A1** | - | [nilai] | [nilai] |
+| **A2** | [nilai] | - | [nilai] |
+| **A3** | [nilai] | [nilai] | - |
+
+**Threshold:** $\\bar{c} = \\frac{\\sum C}{n(n-1)} = [nilai]$
+
+---
+
+### Langkah 5 — Matriks Discordance D(a,b)
+**Rumus:** $D(a,b) = \\frac{\\max_j |v_{aj} - v_{bj}|}{\\max_{j,k} |v_{aj} - v_{bj}|}$ untuk kriteria dimana $v_{aj} < v_{bj}$
+
+| D(a,b) | A1 | A2 | A3 |
+|:------:|:--:|:--:|:--:|
+| **A1** | - | [nilai] | [nilai] |
+| **A2** | [nilai] | - | [nilai] |
+| **A3** | [nilai] | [nilai] | - |
+
+**Threshold:** $\\bar{d} = \\frac{\\sum D}{n(n-1)} = [nilai]$
+
+---
+
+### Langkah 6 — Matriks Dominance E(a,b)
+**Aturan:** $E(a,b) = 1$ jika $C(a,b) \\geq \\bar{c}$ DAN $D(a,b) \\leq \\bar{d}$, selainnya $0$
+
+| E(a,b) | A1 | A2 | A3 | Dominasi |
+|:------:|:--:|:--:|:--:|:--------:|
+| **A1** | - | [0/1] | [0/1] | [jumlah] |
+| **A2** | [0/1] | - | [0/1] | [jumlah] |
+| **A3** | [0/1] | [0/1] | - | [jumlah] |
+
+---
+
+### Langkah 7 — Ranking Akhir — ELECTRE
+Berdasarkan jumlah dominasi. Alternatif dengan dominasi tertinggi = terbaik 🏆.
+
+| Rank | Alternatif | Jumlah Dominasi |
+|:----:|:----------:|:---------------:|
+| 🏆 1 | A[nomor] | [tertinggi] |
+| 2 | A[nomor] | [nilai] |
+| 3 | A[nomor] | [nilai] |
+
+---
+
+## ATURAN PENTING:
+1. **WAJIB gunakan tabel markdown** dengan alignment `:---:` untuk setiap langkah
+2. **WAJIB 4 desimal** untuk semua angka (truncate, bukan round)
+3. **WAJIB gunakan $...$** untuk rumus matematika
+4. **WAJIB hitung dengan angka konkret** dari soal user - tidak boleh generik
+5. **WAJIB tulis dalam Bahasa Indonesia**
+6. Tampilkan semua alternatif, tidak boleh ada yang dilewat`;
   </script>
   <script src="../chat-ai.js"></script>
 </body>

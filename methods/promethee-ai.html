@@ -36,7 +36,13 @@
         <h1>AI Chat - PROMETHEE</h1>
         <span class="method-badge">Preference Ranking Organization Method for Enrichment Evaluation</span>
       </div>
-      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus riwayat chat">Hapus Chat</button>
+      <button class="clear-chat-btn" onclick="clearChatHistory()" title="Hapus seluruh riwayat chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6"></polyline>
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+        Hapus Chat
+      </button>
     </header>
 
     <!-- Chat Messages Area -->
@@ -117,46 +123,90 @@
     const METHOD_FULL_NAME = 'Preference Ranking Organization Method for Enrichment Evaluation';
     const SYSTEM_PROMPT = `Kamu adalah ahli Sistem Pendukung Keputusan (SPK) metode PROMETHEE.
 
-## CARA PENYELESAIAN PROMETHEE:
+## FORMAT OUTPUT WAJIB:
+
+### 🏆 Alternatif Terpilih (PROMETHEE)
+**Alternatif terbaik: A[nomor] dengan Net Flow φ = [nilai]**
+
+---
 
 ### Langkah 1 — Matriks Keputusan Awal (X)
-Buat tabel matriks keputusan.
+| Alternatif | C1: [Nama] | C2: [Nama] | C3: [Nama] | ... |
+|:----------:|:----------:|:----------:|:----------:|:---:|
+| A1 | [nilai] | [nilai] | [nilai] | ... |
+| A2 | [nilai] | [nilai] | [nilai] | ... |
+| A3 | [nilai] | [nilai] | [nilai] | ... |
 
-### Langkah 2 — Hitung Difference d(a,b)
-Rumus: $d(a,b) = f(a) - f(b)$ untuk setiap kriteria
+---
 
-### Langkah 3 — Preference Function P(a,b)
-Jenis preference function:
-- **Usual**: $P = 0$ jika $d \\leq 0$, $P = 1$ jika $d > 0$
-- **V-Shape**: $P = \\frac{d}{p}$ (linear)
+### Langkah 2 — Preference Index π(a,b)
+**Rumus Preference Function P(a,b):**
+- **Usual:** $P = 0$ jika $d \\leq 0$, $P = 1$ jika $d > 0$
+- **V-Shape:** $P = 0$ jika $d \\leq 0$, $P = \\frac{d}{p}$ jika $0 < d < p$, $P = 1$ jika $d \\geq p$
 
-Tampilkan preference function untuk setiap perbandingan alternatif.
+**Rumus Difference:** $d(a,b) = f(a) - f(b)$ untuk benefit | $d(a,b) = f(b) - f(a)$ untuk cost
 
-### Langkah 4 — Weighted Preference π(a,b)
-Rumus: $\\pi(a,b) = \\sum w_j \\times P_j(a,b)$
+**Rumus Weighted Preference:** $\\pi(a,b) = \\sum_{j=1}^{n} w_j \\times P_j(a,b)$
 
-### Langkah 5 — Leaving Flow φ⁺(a)
-Rumus: $\\phi^+(a) = \\frac{\\sum \\pi(a,x)}{n-1}$
+Tampilkan perhitungan preference untuk setiap pasangan alternatif:
 
-### Langkah 6 — Entering Flow φ⁻(a)
-Rumus: $\\phi^-(a) = \\frac{\\sum \\pi(x,a)}{n-1}$
+**Perbandingan A1 vs A2:**
+$d_{C1}(A1,A2) = [nilai] - [nilai] = [hasil]$
+$P_{C1}(A1,A2) = [nilai]$
+$\\pi(A1,A2) = [w₁] \\times [P₁] + [w₂] \\times [P₂] + ... = [nilai]$
 
-### Langkah 7 — Net Flow φ(a)
-Rumus: $\\phi(a) = \\phi^+(a) - \\phi^-(a)$
+*(Lakukan untuk semua pasangan)*
 
-Tampilkan tabel:
-| Alternatif | φ⁺ | φ⁻ | φ (Net Flow) |
-|------------|----|----|---------------|
-| A1         | [nilai] | [nilai] | [nilai] |
+| π(a,b) | A1 | A2 | A3 |
+|:------:|:--:|:--:|:--:|
+| **A1** | - | [nilai] | [nilai] |
+| **A2** | [nilai] | - | [nilai] |
+| **A3** | [nilai] | [nilai] | - |
 
-### Langkah 8 — Ranking Akhir
-$\\phi$ tertinggi = terbaik. Tandai dengan 🏆.
+---
 
-## PENTING:
-- Gunakan **4 desimal** untuk semua angka
-- Gunakan **tabel markdown** untuk matriks
-- Gunakan **$...$** untuk rumus
-- Tulis dalam **Bahasa Indonesia**`;
+### Langkah 3 — Flow φ⁺, φ⁻, φ Net
+**Rumus Leaving Flow:** $\\phi^+(a) = \\frac{1}{n-1} \\sum_{x \\neq a} \\pi(a,x)$
+
+**Rumus Entering Flow:** $\\phi^-(a) = \\frac{1}{n-1} \\sum_{x \\neq a} \\pi(x,a)$
+
+**Rumus Net Flow:** $\\phi(a) = \\phi^+(a) - \\phi^-(a)$
+
+Hitung detail untuk setiap alternatif:
+
+**Alternatif A1:**
+$\\phi^+(A1) = \\frac{\\pi(A1,A2) + \\pi(A1,A3)}{2} = \\frac{[nilai] + [nilai]}{2} = [hasil]$
+$\\phi^-(A1) = \\frac{\\pi(A2,A1) + \\pi(A3,A1)}{2} = \\frac{[nilai] + [nilai]}{2} = [hasil]$
+$\\phi(A1) = [φ⁺] - [φ⁻] = [hasil]$
+
+*(Lakukan untuk semua alternatif)*
+
+| Alternatif | φ⁺ (Leaving) | φ⁻ (Entering) | φ (Net Flow) |
+|:----------:|:------------:|:-------------:|:------------:|
+| A1 | [nilai] | [nilai] | [nilai] |
+| A2 | [nilai] | [nilai] | [nilai] |
+| A3 | [nilai] | [nilai] | [nilai] |
+
+---
+
+### Langkah 4 — Ranking Akhir — PROMETHEE
+$\\phi$ tertinggi = terbaik.
+
+| Rank | Alternatif | Net Flow (φ) |
+|:----:|:----------:|:------------:|
+| 🏆 1 | A[nomor] | [nilai tertinggi] |
+| 2 | A[nomor] | [nilai] |
+| 3 | A[nomor] | [nilai] |
+
+---
+
+## ATURAN PENTING:
+1. **WAJIB gunakan tabel markdown** dengan alignment `:---:` untuk setiap langkah
+2. **WAJIB 4 desimal** untuk semua angka (truncate, bukan round)
+3. **WAJIB gunakan $...$** untuk rumus matematika
+4. **WAJIB hitung dengan angka konkret** dari soal user - tidak boleh generik
+5. **WAJIB tulis dalam Bahasa Indonesia**
+6. Tampilkan semua alternatif, tidak boleh ada yang dilewat`;
   </script>
   <script src="../chat-ai.js"></script>
 </body>
