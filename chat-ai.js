@@ -10,7 +10,7 @@
 var GLM_API_KEY = '1aee3ebc50544f21b7a8447465139ed6.MISUP4FzbcCfbvnK';
 var ALIBABA_API_KEY = 'sk-d603d4a705224a119f915b9bf7267796';
 var GLM_API_URL = 'https://api.z.ai/api/coding/paas/v4/chat/completions';
-var QWEN_API_BASE = 'https://dashscope-intl.aliyuncs.com/api/v1';
+var QWEN_API_BASE = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
 
 // ===== STATE =====
 var uploadedImageData = null;
@@ -153,11 +153,7 @@ async function callQwenApi(model, question, image) {
     { role: 'user', content: userContent }
   ];
 
-  var endpoint = image
-    ? '/services/aigc/multimodal-generation/generation'
-    : '/services/aigc/text-generation/generation';
-
-  var response = await fetch(QWEN_API_BASE + endpoint, {
+  var response = await fetch(QWEN_API_BASE + '/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -165,18 +161,19 @@ async function callQwenApi(model, question, image) {
     },
     body: JSON.stringify({
       model: model,
-      input: { messages: messages },
-      parameters: { max_tokens: 4000, temperature: 0.7, result_format: 'message' }
+      messages: messages,
+      max_tokens: 4000,
+      temperature: 0.7
     })
   });
 
   if (!response.ok) {
     var err = await response.json().catch(function() { return {}; });
-    throw new Error(err.message || err.code || 'Qwen API error (' + response.status + ')');
+    throw new Error(err.message || err.error?.message || 'Qwen API error (' + response.status + ')');
   }
 
   var data = await response.json();
-  return data.output?.choices?.[0]?.message?.content || data.output?.text || 'Tidak ada respons dari Qwen';
+  return data.choices?.[0]?.message?.content || 'Tidak ada respons dari Qwen';
 }
 
 // ===== MARKDOWN + MATH RENDERING =====
