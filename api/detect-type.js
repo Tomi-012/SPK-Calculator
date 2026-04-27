@@ -100,7 +100,7 @@ Nama kriteria: "${name}"
 Jawab HANYA dengan satu kata: "cost" atau "benefit". Jangan ada penjelasan lain.`;
 
   try {
-    const response = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
+    const response = await fetch('https://api.z.ai/api/coding/paas/v4/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

@@ -243,7 +243,7 @@ async function callGLMApi(model, messages) {
     throw new Error('GLM_API_KEY not configured in environment');
   }
 
-  const response = await fetch('https://api.z.ai/api/paas/v4/chat/completions', {
+  const response = await fetch('https://api.z.ai/api/coding/paas/v4/chat/completions', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
