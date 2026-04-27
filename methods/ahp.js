@@ -690,7 +690,7 @@ function calculateAHP() {
     '</div></div></div>';
 
   html += renderRanking(ranked, 'AHP');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }
 
 // ===== AHP SUBKRITERIA DENGAN RANGE =====

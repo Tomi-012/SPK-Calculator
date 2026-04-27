@@ -103,5 +103,5 @@ function calculateSAW() {
     '</div></div></div>';
 
   html += renderRanking(ranked, 'SAW');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

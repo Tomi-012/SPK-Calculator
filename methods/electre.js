@@ -213,5 +213,5 @@ function calculateELECTRE() {
   );
 
   html += renderRanking(ranked, 'ELECTRE');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

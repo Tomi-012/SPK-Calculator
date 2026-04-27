@@ -196,5 +196,5 @@ function calculateWP() {
     '</div></div></div>';
 
   html += renderRanking(ranked, 'WP');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

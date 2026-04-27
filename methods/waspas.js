@@ -105,5 +105,5 @@ function calculateWASPAS() {
     ' \u00D7 Q\u00B2</p></div></div>';
 
   html += renderRanking(ranked, 'WASPAS');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

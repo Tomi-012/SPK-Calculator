@@ -103,5 +103,5 @@ function calculateMOORA() {
     yRows,
   );
   html += renderRanking(ranked, 'MOORA');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

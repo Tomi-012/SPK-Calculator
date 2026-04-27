@@ -183,5 +183,5 @@ function calculateVIKOR() {
   html += compHtml;
 
   html += renderRankingAsc(ranked, 'VIKOR', 'Q');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

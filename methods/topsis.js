@@ -152,5 +152,5 @@ function calculateTOPSIS() {
     distRows,
   );
   html += renderRanking(ranked, 'TOPSIS');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }

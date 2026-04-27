@@ -151,5 +151,5 @@ function calculatePROMETHEE() {
   );
 
   html += renderRanking(ranked, 'PROMETHEE');
-  document.getElementById('results-area').innerHTML = html;
+  document.getElementById('results-table-container').innerHTML = html;
 }
