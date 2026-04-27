@@ -4,11 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tanya AI - SMART</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../style.css">
   <link rel="stylesheet" href="../chat-style.css">
-  <link rel="icon" href="../favicon.ico">
+  <link rel="icon" type="image/png" href="../img/icon-spk.PNG">
 </head>
 <body>
+  <!-- Animated background -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
   <div class="chat-page">
     <!-- Header -->
     <header class="chat-header">
@@ -174,7 +184,7 @@
               name: METHOD_NAME,
               fullName: METHOD_FULL_NAME
             },
-            history: chatHistory.slice(-6) // Last 6 messages for context
+            history: chatHistory.slice(-6)
           })
         });
 
@@ -271,7 +281,6 @@
     }
 
     function formatResponse(text) {
-      // Basic formatting: preserve line breaks, handle math-like notation
       return text
         .replace(/\n/g, '<br>')
         .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
@@ -279,7 +288,6 @@
         .replace(/`(.*?)`/g, '<code>$1</code>');
     }
 
-    // Focus input on load
     messageInput.focus();
   </script>
 </body>
