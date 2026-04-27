@@ -202,7 +202,12 @@
           throw new Error(data.error || 'Unknown error');
         }
       } catch (error) {
-        updateMessage(loadingId, 'Error: ' + error.message);
+        // Check if running from file:// protocol
+        if (window.location.protocol === 'file:') {
+          updateMessage(loadingId, '⚠️ Fitur AI tidak dapat digunakan saat membuka file langsung (file://).\n\nSolusi:\n1. Jalankan via Laragon: http://localhost/spk-calculator\n2. Deploy ke Vercel\n\nBrowser memblokir fetch dari file:// untuk keamanan.');
+        } else {
+          updateMessage(loadingId, 'Error: ' + error.message + '\n\nPastikan:\n1. Server berjalan (Laragon/Vercel)\n2. API key sudah di-set di environment');
+        }
       }
     }
 
