@@ -16,6 +16,14 @@ export default async function handler(req, res) {
   try {
     const { question, image, model, method, methodInfo } = req.body;
 
+    // Debug logging
+    console.log('Request received:', { 
+      model, 
+      method, 
+      hasQuestion: !!question, 
+      hasImage: !!image 
+    });
+
     if (!question && !image) {
       return res.status(400).json({ error: 'Question or image is required' });
     }
@@ -26,6 +34,11 @@ export default async function handler(req, res) {
 
     // Detect provider from model name
     const provider = detectProvider(model);
+    console.log('Detected provider:', provider);
+    
+    if (!provider) {
+      return res.status(400).json({ error: 'Unknown provider for model: ' + model });
+    }
     
     // Build system prompt based on method
     const systemPrompt = buildMethodSystemPrompt(method, methodInfo);
@@ -42,9 +55,9 @@ export default async function handler(req, res) {
       response = await callGLMApi(model, messages);
     } else if (provider === 'qwen') {
       response = await callQwenApi(model, messages, image);
-    } else {
-      return res.status(400).json({ error: 'Unknown provider for model: ' + model });
     }
+
+    console.log('API response received successfully');
 
     return res.status(200).json({ 
       success: true, 
@@ -54,10 +67,13 @@ export default async function handler(req, res) {
     });
 
   } catch (error) {
-    console.error('Ask AI error:', error);
+    console.error('Ask AI error:', error.message);
+    console.error('Stack:', error.stack);
+    
     return res.status(500).json({ 
       error: 'Internal server error', 
-      message: error.message 
+      message: error.message,
+      details: error.stack
     });
   }
 }
@@ -239,31 +255,61 @@ function buildUserContent(question, image) {
 async function callGLMApi(model, messages) {
   const apiKey = process.env.GLM_API_KEY;
   
+  console.log('GLM API Key present:', !!apiKey);
+  
   if (!apiKey) {
-    throw new Error('GLM_API_KEY not configured in environment');
+    throw new Error('GLM_API_KEY not configured in Vercel environment. Go to Vercel Dashboard > Settings > Environment Variables to add it.');
   }
 
-  const response = await fetch('https://api.z.ai/api/coding/paas/v4/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
-    body: JSON.stringify({
-      model: model,
-      messages: messages,
-      max_tokens: 4000,
-      temperature: 0.7
-    })
+  console.log('Calling GLM API:', {
+    endpoint: 'https://api.z.ai/api/coding/paas/v4/chat/completions',
+    model: model
   });
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(`GLM API error: ${errorData.error?.message || response.status}`);
-  }
+  try {
+    const response = await fetch('https://api.z.ai/api/coding/paas/v4/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: messages,
+        max_tokens: 4000,
+        temperature: 0.7
+      })
+    });
 
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || 'No response from GLM';
+    console.log('GLM API response status:', response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('GLM API error response:', errorText);
+      
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch {
+        errorData = { message: errorText };
+      }
+      
+      throw new Error(`GLM API error (${response.status}): ${errorData.error?.message || errorData.message || 'Unknown error'}`);
+    }
+
+    const data = await response.json();
+    console.log('GLM API response data keys:', Object.keys(data));
+    
+    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+      console.error('Unexpected GLM response format:', JSON.stringify(data).substring(0, 500));
+      throw new Error('Unexpected response format from GLM API');
+    }
+    
+    return data.choices[0].message.content || 'No response from GLM';
+  } catch (fetchError) {
+    console.error('GLM API fetch error:', fetchError.message);
+    throw fetchError;
+  }
 }
 
 /**
@@ -272,8 +318,10 @@ async function callGLMApi(model, messages) {
 async function callQwenApi(model, messages, hasImage) {
   const apiKey = process.env.ALIBABA_API_KEY;
   
+  console.log('Alibaba API Key present:', !!apiKey);
+  
   if (!apiKey) {
-    throw new Error('ALIBABA_API_KEY not configured in environment');
+    throw new Error('ALIBABA_API_KEY not configured in Vercel environment. Go to Vercel Dashboard > Settings > Environment Variables to add it.');
   }
 
   // Determine endpoint based on whether image is provided
@@ -295,20 +343,53 @@ async function callQwenApi(model, messages, hasImage) {
     }
   };
 
-  const response = await fetch(baseUrl + endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${apiKey}`
-    },
-    body: JSON.stringify(requestBody)
+  console.log('Calling Qwen API:', {
+    endpoint: baseUrl + endpoint,
+    model: model
   });
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(`Qwen API error: ${errorData.message || response.status}`);
-  }
+  try {
+    const response = await fetch(baseUrl + endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      },
+      body: JSON.stringify(requestBody)
+    });
 
-  const data = await response.json();
-  return data.output?.choices?.[0]?.message?.content || data.output?.text || 'No response from Qwen';
+    console.log('Qwen API response status:', response.status);
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('Qwen API error response:', errorText);
+      
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch {
+        errorData = { message: errorText };
+      }
+      
+      throw new Error(`Qwen API error (${response.status}): ${errorData.message || errorData.code || 'Unknown error'}`);
+    }
+
+    const data = await response.json();
+    console.log('Qwen API response data keys:', Object.keys(data));
+    
+    // Handle different response formats
+    const content = data.output?.choices?.[0]?.message?.content 
+      || data.output?.text 
+      || data.output?.results?.[0]?.output?.text;
+    
+    if (!content) {
+      console.error('Unexpected Qwen response format:', JSON.stringify(data).substring(0, 500));
+      throw new Error('Unexpected response format from Qwen API');
+    }
+    
+    return content;
+  } catch (fetchError) {
+    console.error('Qwen API fetch error:', fetchError.message);
+    throw fetchError;
+  }
 }
