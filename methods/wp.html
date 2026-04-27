@@ -54,13 +54,13 @@
           </div>
         </div>
         <div class="header-actions">
-          <button class="btn btn-ai" onclick="openAskAIModal()" title="Tanya AI tentang soal SPK">
+          <a href="wp-ai.html" class="btn btn-ai" title="Tanya AI tentang soal SPK">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
               <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             </svg>
             Tanya AI
-          </button>
+          </a>
           <div class="header-badge">
           <span class="badge-dot"></span>
           Kalkulator Akademik
@@ -196,7 +196,7 @@
                   onclick="adjustNum('num-alternatives', -1)"
                   aria-label="Kurangi alternatif"
                 >
-                  −
+                  âˆ’
                 </button>
                 <input
                   type="number"
@@ -216,7 +216,7 @@
                 </button>
               </div>
               <span class="form-hint"
-                >Contoh: A1, A2, A3 … (min: 2, maks: 20)</span
+                >Contoh: A1, A2, A3 â€¦ (min: 2, maks: 20)</span
               >
             </div>
 
@@ -243,7 +243,7 @@
                   onclick="adjustNum('num-criteria', -1)"
                   aria-label="Kurangi kriteria"
                 >
-                  −
+                  âˆ’
                 </button>
                 <input
                   type="number"
@@ -263,7 +263,7 @@
                 </button>
               </div>
               <span class="form-hint"
-                >Contoh: C1, C2, C3 … (min: 2, maks: 15)</span
+                >Contoh: C1, C2, C3 â€¦ (min: 2, maks: 15)</span
               >
             </div>
           </div>
@@ -570,61 +570,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Ask AI Modal -->
-      <div id="ask-ai-modal" class="modal-overlay" style="display: none;">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h2>Tanya AI - WP</h2>
-            <button class="modal-close" onclick="closeAskAIModal()">&times;</button>
-          </div>
-          <div class="modal-body">
-            <div class="form-group">
-              <label class="form-label">Model AI</label>
-              <select id="ai-model-select" class="form-input">
-                <optgroup label="GLM Global Coding Plan">
-                  <option value="glm-5.1">GLM-5.1</option>
-                  <option value="glm-4.7">GLM-4.7</option>
-                  <option value="glm-4.6">GLM-4.6</option>
-                  <option value="glm-4-flash">GLM-4-Flash (Fast)</option>
-                </optgroup>
-                <optgroup label="Alibaba Qwen">
-                  <option value="qwen3.6-plus-2026-04-02">Qwen3.6-Plus (2026-04-02)</option>
-                  <option value="qwen3.6-flash-2026-04-16">Qwen3.6-Flash (2026-04-16)</option>
-                  <option value="qwen3.6-plus">Qwen3.6-Plus</option>
-                  <option value="qwen3.6-flash">Qwen3.6-Flash</option>
-                  <option value="qwen3.5-plus-2026-02-15">Qwen3.5-Plus (2026-02-15)</option>
-                  <option value="qwen3.5-flash-2026-02-23">Qwen3.5-Flash (2026-02-23)</option>
-                  <option value="qwen3.5-plus">Qwen3.5-Plus</option>
-                  <option value="qwen3.5-flash">Qwen3.5-Flash</option>
-                </optgroup>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Pertanyaan / Soal SPK</label>
-              <textarea id="ai-question-input" class="form-input" rows="4" placeholder="Masukkan soal SPK atau pertanyaan tentang metode SAW..."></textarea>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Gambar Soal (opsional)</label>
-              <input type="file" id="ai-image-input" accept="image/*" class="form-input" onchange="handleImageUpload(event)">
-              <div id="ai-image-preview" style="margin-top: 0.5rem; max-width: 200px;"></div>
-            </div>
-            <button class="btn btn-primary btn-full" onclick="submitAskAI()" id="ai-submit-btn">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M22 2L11 13M22 2l-7 20-4-4-5 9M22 2l-2 10-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Kirim Pertanyaan
-            </button>
-          </div>
-          <div id="ai-response-area" class="ai-response" style="display: none;">
-            <div class="ai-response-header">
-              <span class="ai-response-label">Jawaban AI</span>
-              <span id="ai-model-used" class="ai-model-badge"></span>
-            </div>
-            <div id="ai-response-content" class="ai-response-content"></div>
-          </div>
-        </div>
-      </div>
 
       <!-- Footer -->
 

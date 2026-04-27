@@ -1,6 +1,6 @@
 /**
  * SPK Calculator - SAW | Sistem Pendukung Keputusan
- * Standalone file — all code self-contained
+ * Standalone file â€” all code self-contained
  */
 
 const METHODS = {
@@ -982,7 +982,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 // ===== METHOD-SPECIFIC CALCULATION =====
 /**
- * SPK Calculator — methods/saw.js
+ * SPK Calculator â€” methods/saw.js
  * Metode: SAW (Simple Additive Weighting)
  * -------------------------------------------
  * Bergantung pada (dari app.js):
@@ -1091,83 +1091,3 @@ function calculateSAW() {
 
 // No method-specific parameters
 window.setupMethodParamsOverride = null;
-
-// ===== ASK AI MODAL HANDLER =====
-let uploadedImageData = null;
-
-function openAskAIModal() {
-  document.getElementById('ask-ai-modal').style.display = 'flex';
-  document.getElementById('ai-question-input').value = '';
-  document.getElementById('ai-image-input').value = '';
-  document.getElementById('ai-image-preview').innerHTML = '';
-  document.getElementById('ai-response-area').style.display = 'none';
-  uploadedImageData = null;
-}
-
-function closeAskAIModal() {
-  document.getElementById('ask-ai-modal').style.display = 'none';
-}
-
-function handleImageUpload(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    uploadedImageData = e.target.result;
-    document.getElementById('ai-image-preview').innerHTML = 
-      '<img src="' + e.target.result + '" style="max-width:100%;border-radius:8px;border:1px solid var(--border);">';
-  };
-  reader.readAsDataURL(file);
-}
-
-async function submitAskAI() {
-  const question = document.getElementById('ai-question-input').value.trim();
-  const model = document.getElementById('ai-model-select').value;
-  const image = uploadedImageData;
-  
-  if (!question && !image) {
-    alert('Masukkan pertanyaan atau gambar soal');
-    return;
-  }
-  
-  const submitBtn = document.getElementById('ai-submit-btn');
-  submitBtn.disabled = true;
-  submitBtn.innerHTML = '<span class="loading-dots">Mengirim...</span>';
-  
-  try {
-    const response = await fetch('../api/ask-ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        question: question,
-        image: image,
-        model: model,
-        method: 'saw',
-        methodInfo: {
-          name: 'SAW',
-          fullName: 'Simple Additive Weighting'
-        }
-      })
-    });
-    
-    if (!response.ok) {
-      throw new Error('API error: ' + response.status);
-    }
-    
-    const data = await response.json();
-    
-    if (data.success) {
-      document.getElementById('ai-response-area').style.display = 'block';
-      document.getElementById('ai-model-used').textContent = data.model + ' (' + data.provider + ')';
-      document.getElementById('ai-response-content').textContent = data.answer;
-    } else {
-      throw new Error(data.error || 'Unknown error');
-    }
-  } catch (error) {
-    alert('Error: ' + error.message);
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2l-7 20-4-4-5 9M22 2l-2 10-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Kirim Pertanyaan';
-  }
-}

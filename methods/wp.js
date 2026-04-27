@@ -1,6 +1,6 @@
 /**
  * SPK Calculator - WP | Sistem Pendukung Keputusan
- * Standalone file â€” all code self-contained
+ * Standalone file Ã¢â‚¬â€ all code self-contained
  */
 
 const METHODS = {
@@ -982,7 +982,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 // ===== METHOD-SPECIFIC CALCULATION =====
 /**
- * SPK Calculator â€” methods/wp.js
+ * SPK Calculator Ã¢â‚¬â€ methods/wp.js
  * Metode: WP (Weighted Product)
  * -------------------------------------------
  * Bergantung pada (dari app.js):
@@ -1002,9 +1002,9 @@ function calculateWP() {
     colMax = mm.colMax,
     colMin = mm.colMin;
 
-  // Step 1 â€” Matriks Keputusan (nilai awal sudah ditampilkan di renderOriginalMatrix)
+  // Step 1 Ã¢â‚¬â€ Matriks Keputusan (nilai awal sudah ditampilkan di renderOriginalMatrix)
 
-  // Step 2 â€” Vektor S: S_i = Î  (x_ij ^ w_j) untuk benefit, Î  ((1/x_ij) ^ w_j) untuk cost
+  // Step 2 Ã¢â‚¬â€ Vektor S: S_i = ÃŽÂ  (x_ij ^ w_j) untuk benefit, ÃŽÂ  ((1/x_ij) ^ w_j) untuk cost
   var S = [];
   for (var i = 0; i < na; i++) {
     var product = 1;
@@ -1020,7 +1020,7 @@ function calculateWP() {
     S[i] = R4(product);
   }
 
-  // Step 3 â€” Normalisasi V: V_i = S_i / Î£S
+  // Step 3 Ã¢â‚¬â€ Normalisasi V: V_i = S_i / ÃŽÂ£S
   var sumS = S.reduce(function (a, b) {
     return a + b;
   }, 0);
@@ -1036,7 +1036,7 @@ function calculateWP() {
   var html = renderBanner(ranked[0], 'WP', 'Skor WP tertinggi');
   html += renderOriginalMatrix(mat, crit, colMax, colMin);
 
-  // Step 2 â€” Matriks dengan nilai cost yang sudah dibalik (1/x)
+  // Step 2 Ã¢â‚¬â€ Matriks dengan nilai cost yang sudah dibalik (1/x)
   var flippedMat = [];
   for (var i = 0; i < na; i++) {
     flippedMat[i] = [];
@@ -1094,7 +1094,7 @@ function calculateWP() {
     matRows +
     '</tbody></table></div></div></div>';
 
-  // Step 2b â€” Detail perhitungan S untuk setiap alternatif
+  // Step 2b Ã¢â‚¬â€ Detail perhitungan S untuk setiap alternatif
   var calcRows = '';
   for (var i = 0; i < na; i++) {
     var parts = '';
@@ -1147,7 +1147,7 @@ function calculateWP() {
     calcRows +
     '</div></div></div>';
 
-  // Step 3 â€” Normalisasi V
+  // Step 3 Ã¢â‚¬â€ Normalisasi V
   var normRows = '';
   for (var i = 0; i < na; i++) {
     normRows +=
@@ -1184,83 +1184,3 @@ function calculateWP() {
 
 // No method-specific parameters
 window.setupMethodParamsOverride = null;
-
-// ===== ASK AI MODAL HANDLER =====
-let uploadedImageData = null;
-
-function openAskAIModal() {
-  document.getElementById('ask-ai-modal').style.display = 'flex';
-  document.getElementById('ai-question-input').value = '';
-  document.getElementById('ai-image-input').value = '';
-  document.getElementById('ai-image-preview').innerHTML = '';
-  document.getElementById('ai-response-area').style.display = 'none';
-  uploadedImageData = null;
-}
-
-function closeAskAIModal() {
-  document.getElementById('ask-ai-modal').style.display = 'none';
-}
-
-function handleImageUpload(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    uploadedImageData = e.target.result;
-    document.getElementById('ai-image-preview').innerHTML = 
-      '<img src="' + e.target.result + '" style="max-width:100%;border-radius:8px;border:1px solid var(--border);">';
-  };
-  reader.readAsDataURL(file);
-}
-
-async function submitAskAI() {
-  const question = document.getElementById('ai-question-input').value.trim();
-  const model = document.getElementById('ai-model-select').value;
-  const image = uploadedImageData;
-  
-  if (!question && !image) {
-    alert('Masukkan pertanyaan atau gambar soal');
-    return;
-  }
-  
-  const submitBtn = document.getElementById('ai-submit-btn');
-  submitBtn.disabled = true;
-  submitBtn.innerHTML = '<span class="loading-dots">Mengirim...</span>';
-  
-  try {
-    const response = await fetch('../api/ask-ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        question: question,
-        image: image,
-        model: model,
-        method: 'wp',
-        methodInfo: {
-          name: 'WP',
-          fullName: METHOD.fullName
-        }
-      })
-    });
-    
-    if (!response.ok) {
-      throw new Error('API error: ' + response.status);
-    }
-    
-    const data = await response.json();
-    
-    if (data.success) {
-      document.getElementById('ai-response-area').style.display = 'block';
-      document.getElementById('ai-model-used').textContent = data.model + ' (' + data.provider + ')';
-      document.getElementById('ai-response-content').textContent = data.answer;
-    } else {
-      throw new Error(data.error || 'Unknown error');
-    }
-  } catch (error) {
-    alert('Error: ' + error.message);
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2l-7 20-4-4-5 9M22 2l-2 10-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Kirim Pertanyaan';
-  }
-}

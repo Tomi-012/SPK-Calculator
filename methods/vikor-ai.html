@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tanya AI - VIKOR</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="../chat-style.css">
+  <link rel="icon" href="../favicon.ico">
+</head>
+<body>
+  <div class="chat-page">
+    <!-- Header -->
+    <header class="chat-header">
+      <a href="vikor.html" class="back-btn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Kembali
+      </a>
+      <div class="chat-title">
+        <h1>AI Chat - VIKOR</h1>
+        <span class="method-badge">VIsekriterijumsko KOmpromisno Rangiranje</span>
+      </div>
+    </header>
+
+    <!-- Chat Messages Area -->
+    <main class="chat-messages" id="chat-messages">
+      <!-- Welcome Message -->
+      <div class="welcome-message">
+        <div class="ai-avatar">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
+            <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="welcome-content">
+          <h2>Halo! Saya AI untuk metode VIKOR</h2>
+          <p>Saya bisa membantu menjelaskan soal SPK metode VIKOR (VIsekriterijumsko KOmpromisno Rangiranje) langkah demi langkah.</p>
+          <div class="quick-prompts">
+            <button class="quick-prompt-btn" onclick="sendQuickPrompt('Bagaimana cara menghitung VIKOR step by step?')">Cara hitung VIKOR</button>
+            <button class="quick-prompt-btn" onclick="sendQuickPrompt('Jelaskan normalisasi benefit dan cost pada VIKOR')">Normalisasi VIKOR</button>
+            <button class="quick-prompt-btn" onclick="sendQuickPrompt('Contoh soal VIKOR dengan 3 alternatif dan 4 kriteria')">Contoh soal VIKOR</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Input Area -->
+    <footer class="chat-input-area">
+      <!-- Model Selector -->
+      <div class="model-selector">
+        <select id="ai-model-select" class="model-select">
+          <optgroup label="GLM Global Coding Plan">
+            <option value="glm-5.1">GLM-5.1</option>
+            <option value="glm-4.7">GLM-4.7</option>
+            <option value="glm-4.6">GLM-4.6</option>
+            <option value="glm-4-flash">GLM-4-Flash</option>
+          </optgroup>
+          <optgroup label="Alibaba Qwen">
+            <option value="qwen3.6-plus-2026-04-02">Qwen3.6-Plus</option>
+            <option value="qwen3.6-flash-2026-04-16">Qwen3.6-Flash</option>
+            <option value="qwen3.5-plus">Qwen3.5-Plus</option>
+            <option value="qwen3.5-flash">Qwen3.5-Flash</option>
+          </optgroup>
+        </select>
+      </div>
+
+      <!-- Image Preview -->
+      <div class="image-preview-container" id="image-preview-container" style="display: none;">
+        <div class="image-preview-wrapper">
+          <img id="image-preview" src="" alt="Preview">
+          <button class="remove-image-btn" onclick="removeImage()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Input Row -->
+      <div class="input-row">
+        <label class="image-upload-btn">
+          <input type="file" id="image-input" accept="image/*" onchange="handleImageUpload(event)" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </label>
+        <textarea id="message-input" class="message-input" placeholder="Tulis soal atau pertanyaan tentang metode VIKOR..." rows="1" onkeydown="handleKeyDown(event)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M22 2L11 13M22 2l-7 20-4-4-5 9M22 2l-2 10-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const METHOD_ID = 'vikor';
+    const METHOD_NAME = 'VIKOR';
+    const METHOD_FULL_NAME = 'VIsekriterijumsko KOmpromisno Rangiranje';
+    
+    let uploadedImageData = null;
+    let chatHistory = [];
+
+    // Auto-resize textarea
+    const messageInput = document.getElementById('message-input');
+    messageInput.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    });
+
+    function handleKeyDown(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        sendMessage();
+      }
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        uploadedImageData = e.target.result;
+        const preview = document.getElementById('image-preview');
+        preview.src = e.target.result;
+        document.getElementById('image-preview-container').style.display = 'flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeImage() {
+      uploadedImageData = null;
+      document.getElementById('image-preview-container').style.display = 'none';
+      document.getElementById('image-input').value = '';
+    }
+
+    function sendQuickPrompt(text) {
+      document.getElementById('message-input').value = text;
+      sendMessage();
+    }
+
+    async function sendMessage() {
+      const message = messageInput.value.trim();
+      const model = document.getElementById('ai-model-select').value;
+      const image = uploadedImageData;
+
+      if (!message && !image) return;
+
+      // Add user message to chat
+      addMessage('user', message, image);
+      
+      // Clear input
+      messageInput.value = '';
+      messageInput.style.height = 'auto';
+      removeImage();
+
+      // Show loading
+      const loadingId = addMessage('ai', 'loading');
+
+      try {
+        const response = await fetch('../api/ask-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: message,
+            image: image,
+            model: model,
+            method: METHOD_ID,
+            methodInfo: {
+              name: METHOD_NAME,
+              fullName: METHOD_FULL_NAME
+            },
+            history: chatHistory.slice(-6) // Last 6 messages for context
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error('API error: ' + response.status);
+        }
+
+        const data = await response.json();
+
+        if (data.success) {
+          updateMessage(loadingId, data.answer, model);
+          chatHistory.push({ role: 'user', content: message || 'Image question' });
+          chatHistory.push({ role: 'assistant', content: data.answer });
+        } else {
+          throw new Error(data.error || 'Unknown error');
+        }
+      } catch (error) {
+        updateMessage(loadingId, 'Error: ' + error.message);
+      }
+    }
+
+    function addMessage(type, content, image = null) {
+      const chatMessages = document.getElementById('chat-messages');
+      const messageId = 'msg-' + Date.now();
+      
+      const messageDiv = document.createElement('div');
+      messageDiv.className = 'chat-message ' + (type === 'user' ? 'user-message' : 'ai-message');
+      messageDiv.id = messageId;
+
+      if (type === 'user') {
+        messageDiv.innerHTML = `
+          <div class="message-content">
+            ${image ? '<img src="' + image + '" class="message-image">' : ''}
+            ${content ? '<p>' + escapeHtml(content) + '</p>' : ''}
+          </div>
+        `;
+      } else if (content === 'loading') {
+        messageDiv.innerHTML = `
+          <div class="ai-avatar-small">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
+              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="message-content">
+            <div class="loading-dots">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+        `;
+      } else {
+        messageDiv.innerHTML = `
+          <div class="ai-avatar-small">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
+              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="message-content">
+            <div class="ai-text">${formatResponse(content)}</div>
+            ${model ? '<span class="model-tag">' + model + '</span>' : ''}
+          </div>
+        `;
+      }
+
+      chatMessages.appendChild(messageDiv);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+
+      return messageId;
+    }
+
+    function updateMessage(messageId, content, model = null) {
+      const messageDiv = document.getElementById(messageId);
+      if (!messageDiv) return;
+
+      messageDiv.innerHTML = `
+        <div class="ai-avatar-small">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
+            <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="message-content">
+          <div class="ai-text">${formatResponse(content)}</div>
+          ${model ? '<span class="model-tag">' + model + '</span>' : ''}
+        </div>
+      `;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function formatResponse(text) {
+      // Basic formatting: preserve line breaks, handle math-like notation
+      return text
+        .replace(/\n/g, '<br>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g, '<em>$1</em>')
+        .replace(/`(.*?)`/g, '<code>$1</code>');
+    }
+
+    // Focus input on load
+    messageInput.focus();
+  </script>
+</body>
+</html>
