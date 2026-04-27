@@ -1107,12 +1107,16 @@ function buildAHPStep2() {
   document.getElementById('ahp-consistency').innerHTML = '';
 
   // Show AHP section, hide normal criteria section
-  document.getElementById('criteria-section').style.display = 'none';
-  document.getElementById('ahp-section').style.display = '';
+  var criteriaSec = document.getElementById('criteria-section');
+  if (criteriaSec) criteriaSec.style.display = 'none';
+  var ahpSec = document.getElementById('ahp-section');
+  if (ahpSec) ahpSec.style.display = '';
 
   // Show AHP buttons, hide normal buttons
-  document.getElementById('ahp-btn-row').style.display = 'flex';
-  document.getElementById('normal-btn-row').style.display = 'none';
+  var ahpBtn = document.getElementById('ahp-btn-row');
+  if (ahpBtn) ahpBtn.style.display = 'flex';
+  var normBtn = document.getElementById('normal-btn-row');
+  if (normBtn) normBtn.style.display = 'none';
   document.getElementById('ahp-consistency').innerHTML = '';
 }
 
