@@ -2898,3 +2898,131 @@ body {
   border: 1px solid rgba(248, 113, 113, 0.25);
   color: var(--red);
 }
+  
+/* ============================================================
+   Ask AI Modal Styles
+   ============================================================ */
+  
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+  
+.modal-content {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  max-width: 600px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+  
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+  
+.modal-header h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
+}
+  
+.modal-close {
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1.5rem;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+  transition: color 0.2s;
+}
+  
+.modal-close:hover {
+  color: var(--text-primary);
+}
+  
+.modal-body {
+  padding: 1.5rem;
+}
+  
+.btn-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem;
+  background: linear-gradient(135deg, var(--purple), var(--cyan));
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+  
+.btn-ai:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--purple-glow);
+}
+  
+.btn-full {
+  width: 100%;
+  justify-content: center;
+}
+  
+.ai-response {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  background: rgba(139, 92, 246, 0.05);
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  border-radius: var(--radius-md);
+}
+  
+.ai-response-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+  
+.ai-response-label {
+  font-weight: 600;
+  color: var(--purple-light);
+}
+  
+.ai-model-badge {
+  background: var(--bg-input);
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  font-family: var(--font-mono);
+  color: var(--cyan-light);
+}
+  
+.ai-response-content {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+  
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}

@@ -1,6 +1,6 @@
 /**
  * SPK Calculator - AHP | Sistem Pendukung Keputusan
- * Standalone file — all code self-contained
+ * Standalone file â€” all code self-contained
  */
 
 const METHODS = {
@@ -17,9 +17,8 @@ var currentMethodId = window.METHOD_OVERRIDE ||
 const METHOD = METHODS[currentMethodId] || METHODS[Object.keys(METHODS)[0]];
 
 // ===== GEMINI API CONFIG =====
-const GEMINI_API_KEY = 'AIzaSyCAGsLjlxhHMmXMoST_7GEbIxx3W5uPeqc';
-const GEMINI_API_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent';
+
+
 
 // ===== STATE =====
 let state = {
@@ -96,41 +95,35 @@ function setPrecision(mode) {
 // setPrometheeType moved to methods/promethee.js
 
 // ===== GEMINI API DETECTION =====
-async function detectTypeWithGemini(name) {
+async function detectTypeWithAI(name) {
   const cacheKey = name.toLowerCase().trim();
   if (typeDetectionCache[cacheKey]) return typeDetectionCache[cacheKey];
 
   try {
-    const prompt = `Kamu adalah ahli dalam Sistem Pendukung Keputusan.
-Tugas: Tentukan apakah kriteria berikut adalah "cost" atau "benefit".
-Definisi:
-- COST: Kriteria yang nilainya lebih kecil lebih baik (misal: harga, biaya, jarak, waktu, risiko)
-- BENEFIT: Kriteria yang nilainya lebih besar lebih baik (misal: kualitas, kecepatan, kepuasan, keamanan)
-Nama kriteria: "${name}"
-Jawab HANYA dengan satu kata: "cost" atau "benefit". Jangan ada penjelasan lain.`;
-
-    const response = await fetch(`${GEMINI_API_URL}?key=${GEMINI_API_KEY}`, {
+    const response = await fetch('../api/detect-type', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.1, maxOutputTokens: 10 },
-      }),
+      body: JSON.stringify({ name: name })
     });
 
-    if (!response.ok) throw new Error(`API Error: ${response.status}`);
+    if (!response.ok) {
+      console.warn('API error, using fallback');
+      return detectTypeFallback(name);
+    }
+
     const data = await response.json();
-    const resultText =
-      data.candidates?.[0]?.content?.parts?.[0]?.text?.toLowerCase().trim() ||
-      '';
-    let detectedType = resultText.includes('cost') ? 'cost' : 'benefit';
-    typeDetectionCache[cacheKey] = detectedType;
-    return detectedType;
+    if (data.success && data.type) {
+      typeDetectionCache[cacheKey] = data.type;
+      return data.type;
+    }
+    return detectTypeFallback(name);
   } catch (error) {
-    console.warn('Gemini API error, using fallback:', error.message);
+    console.warn('Detect type error:', error.message);
     return detectTypeFallback(name);
   }
 }
+
+const detectTypeWithGemini = detectTypeWithAI;
 
 function detectTypeFallback(name) {
   const lower = name.toLowerCase();
@@ -989,7 +982,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 // ===== METHOD-SPECIFIC CALCULATION =====
 /**
- * SPK Calculator — methods/ahp.js
+ * SPK Calculator â€” methods/ahp.js
  * Metode: AHP (Analytical Hierarchy Process)
  * -------------------------------------------
  * Bergantung pada (dari app.js):
@@ -1366,7 +1359,7 @@ function collectAHPData() {
     '<div class="result-title">' +
     ICON_CALC +
     ' Matriks Penjumlahan Setiap Baris</div>' +
-    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Setiap sel = Matriks Perbandingan × Prioritas kolom terkait</p>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:1rem;">Setiap sel = Matriks Perbandingan Ã— Prioritas kolom terkait</p>' +
     '<div class="table-scroll-wrapper"><table class="norm-table"><thead>' +
     sumBarisHeader +
     '</thead><tbody>' +
@@ -2199,3 +2192,83 @@ function renderFinalResults(results) {
 
 // No method-specific parameters (AHP pairwise UI is handled internally)
 window.setupMethodParamsOverride = null;
+
+// ===== ASK AI MODAL HANDLER =====
+let uploadedImageData = null;
+
+function openAskAIModal() {
+  document.getElementById('ask-ai-modal').style.display = 'flex';
+  document.getElementById('ai-question-input').value = '';
+  document.getElementById('ai-image-input').value = '';
+  document.getElementById('ai-image-preview').innerHTML = '';
+  document.getElementById('ai-response-area').style.display = 'none';
+  uploadedImageData = null;
+}
+
+function closeAskAIModal() {
+  document.getElementById('ask-ai-modal').style.display = 'none';
+}
+
+function handleImageUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    uploadedImageData = e.target.result;
+    document.getElementById('ai-image-preview').innerHTML = 
+      '<img src="' + e.target.result + '" style="max-width:100%;border-radius:8px;border:1px solid var(--border);">';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function submitAskAI() {
+  const question = document.getElementById('ai-question-input').value.trim();
+  const model = document.getElementById('ai-model-select').value;
+  const image = uploadedImageData;
+  
+  if (!question && !image) {
+    alert('Masukkan pertanyaan atau gambar soal');
+    return;
+  }
+  
+  const submitBtn = document.getElementById('ai-submit-btn');
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="loading-dots">Mengirim...</span>';
+  
+  try {
+    const response = await fetch('../api/ask-ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: question,
+        image: image,
+        model: model,
+        method: 'ahp',
+        methodInfo: {
+          name: 'AHP',
+          fullName: METHOD.fullName
+        }
+      })
+    });
+    
+    if (!response.ok) {
+      throw new Error('API error: ' + response.status);
+    }
+    
+    const data = await response.json();
+    
+    if (data.success) {
+      document.getElementById('ai-response-area').style.display = 'block';
+      document.getElementById('ai-model-used').textContent = data.model + ' (' + data.provider + ')';
+      document.getElementById('ai-response-content').textContent = data.answer;
+    } else {
+      throw new Error(data.error || 'Unknown error');
+    }
+  } catch (error) {
+    alert('Error: ' + error.message);
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M22 2L11 13M22 2l-7 20-4-4-5 9M22 2l-2 10-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> Kirim Pertanyaan';
+  }
+}
