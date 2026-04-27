@@ -10,6 +10,10 @@ img/AHP/
 .env.*.local
 *.env
 
+# Node.js
+node_modules/
+package-lock.json
+
 # Vercel
 .vercel/
 
