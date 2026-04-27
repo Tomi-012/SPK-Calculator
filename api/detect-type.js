@@ -1,7 +1,7 @@
 /**
  * Vercel Serverless Function: Detect Type
  * Auto-detect cost/benefit from criteria name using AI
- * Replaces Gemini auto-detect
+ * Uses GLM API (fallback: keyword matching)
  */
 
 export default async function handler(req, res) {

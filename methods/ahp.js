@@ -16,7 +16,7 @@ var currentMethodId = window.METHOD_OVERRIDE ||
   new URLSearchParams(window.location.search).get('method') || 'ahp';
 const METHOD = METHODS[currentMethodId] || METHODS[Object.keys(METHODS)[0]];
 
-// ===== GEMINI API CONFIG =====
+// ===== AI API CONFIG =====
 
 
 
@@ -94,7 +94,7 @@ function setPrecision(mode) {
 
 // setPrometheeType moved to methods/promethee.js
 
-// ===== GEMINI API DETECTION =====
+// ===== AI TYPE DETECTION =====
 async function detectTypeWithAI(name) {
   const cacheKey = name.toLowerCase().trim();
   if (typeDetectionCache[cacheKey]) return typeDetectionCache[cacheKey];
@@ -123,7 +123,7 @@ async function detectTypeWithAI(name) {
   }
 }
 
-const detectTypeWithGemini = detectTypeWithAI;
+// Legacy alias removed - use detectTypeWithAI directly
 
 function detectTypeFallback(name) {
   const lower = name.toLowerCase();
@@ -427,7 +427,7 @@ function onCritNameChange(j) {
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(async function () {
       try {
-        var detected = await detectTypeWithGemini(name);
+        var detected = await detectTypeWithAI(name);
         setType(j, detected);
       } catch (e) {
         setType(j, 'benefit');
