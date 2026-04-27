@@ -344,15 +344,22 @@ function goToStep(targetStep) {
     }
   }
 
-  const maxSteps = METHOD.useAHP ? 4 : 4;
+  const maxSteps = 4;
+  const nonAhpPanel = document.getElementById('step-3-non-ahp');
   
   for (let s = 1; s <= maxSteps; s++) {
     const el = document.getElementById('step-indicator-' + s);
-    const panel = document.getElementById('step-' + s);
+    let panel = document.getElementById('step-' + s);
     if (!el || !panel) continue;
     
     el.classList.remove('active', 'completed');
     panel.classList.remove('active');
+    
+    // For non-AHP step 3, use the separate panel
+    if (s === 3 && !METHOD.useAHP && nonAhpPanel) {
+      panel = nonAhpPanel;
+    }
+    
     if (s < targetStep) el.classList.add('completed');
     if (s === targetStep) {
       el.classList.add('active');
@@ -702,7 +709,7 @@ function collectMatrixData() {
 }
 
 // ===== CALCULATE DISPATCHER =====
-function calculate() {
+window.calculateAndShowResults = function() {
   if (METHOD.id === 'ahp') {
     goToAHPSubKriteriaStep();
     return;
