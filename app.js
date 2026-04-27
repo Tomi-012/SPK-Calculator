@@ -321,10 +321,16 @@ function goToStep(targetStep) {
 
   if (targetStep === 3) {
     if (METHOD.useAHP) {
+      // Show AHP step 3, hide non-AHP step 3
+      document.getElementById('step-3').style.display = '';
+      document.getElementById('step-3-non-ahp').style.display = 'none';
       if (!state.ahpSubKriteriaRanges || state.ahpSubKriteriaRanges.length === 0) {
         goToAHPSubKriteriaStep();
       }
     } else {
+      // Show non-AHP step 3, hide AHP step 3
+      document.getElementById('step-3').style.display = 'none';
+      document.getElementById('step-3-non-ahp').style.display = '';
       if (!collectCriteriaData()) return;
       buildMatrixTable();
     }
