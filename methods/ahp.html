@@ -1,567 +1,6348 @@
-<!doctype html>
-<html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SPK Calculator - AHP | Sistem Pendukung Keputusan</title>
-    <meta
-      name="description"
-      content="Kalkulator SPK metode AHP (Analytic Hierarchy Process) dengan pairwise comparison dan consistency check."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="icon" type="image/png" href="../img/icon-spk.PNG" />
-    <link rel="stylesheet" href="../style.css" />
-  </head>
-
-  <body>
-    <!-- Animated background -->
-    <div class="bg-orbs" aria-hidden="true">
-      <div class="orb orb-1"></div>
-      <div class="orb orb-2"></div>
-      <div class="orb orb-3"></div>
-    </div>
-
-    <!-- Header -->
-    <header class="site-header">
-      <div class="header-inner">
-        <div class="logo">
-          <a
-            href="../index.html"
-            class="back-home-btn"
-            title="Kembali ke Menu Metode"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M19 12H5M12 19l-7-7 7-7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </a>
-          <div class="logo-icon">
-            <img src="../img/icon-spk.PNG" alt="SPK" />
-          </div>
-          <div class="logo-text">
-            <span class="logo-main" id="header-method-name"
-              >SPK Calculator - AHP</span
-            >
-            <span class="logo-sub" id="header-method-full"
-              >Sistem Pendukung Keputusan</span
-            >
-          </div>
-        </div>
-        <div class="header-actions">
-          <a href="ahp-ai.html" class="btn btn-ai" title="Tanya AI tentang soal SPK">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>
-              <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            Tanya AI
-          </a>
-          <div class="header-badge">
-          <span class="badge-dot"></span>
-          Kalkulator Akademik
-        </div>
-      </div>
-    </header>
-
-    <!-- Main App -->
-    <main class="app-container" id="app">
-      <!-- Step Indicator -->
-      <nav class="step-nav" aria-label="Langkah Progress">
-        <div class="step-track">
-          <div class="step-item active" id="step-indicator-1" data-step="1">
-            <div class="step-circle">
-              <span class="step-num">1</span>
-              <svg class="step-check" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3 8l3.5 3.5L13 4"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <span class="step-label" id="step-label-1">Konfigurasi</span>
-          </div>
-          <div class="step-line" id="step-line-1"></div>
-          <div class="step-item" id="step-indicator-2" data-step="2">
-            <div class="step-circle">
-              <span class="step-num">2</span>
-              <svg class="step-check" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3 8l3.5 3.5L13 4"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <span class="step-label" id="step-label-2">Pairwise AHP</span>
-          </div>
-          <div class="step-line" id="step-line-2"></div>
-          <div class="step-item" id="step-indicator-3" data-step="3">
-            <div class="step-circle">
-              <span class="step-num">3</span>
-              <svg class="step-check" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3 8l3.5 3.5L13 4"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <span class="step-label" id="step-label-3">SubKriteria & Alternatif</span>
-          </div>
-          <div class="step-line" id="step-line-3"></div>
-          <div class="step-item" id="step-indicator-4" data-step="4">
-            <div class="step-circle">
-              <span class="step-num">4</span>
-              <svg class="step-check" viewBox="0 0 16 16" fill="none">
-                <path
-                  d="M3 8l3.5 3.5L13 4"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <span class="step-label" id="step-label-4">Hasil & Ranking</span>
-          </div>
-        </div>
-      </nav>
-
-      <!-- ===== STEP 1: Konfigurasi ===== -->
-      <section class="step-panel active" id="step-1">
-        <div class="card glass-card">
-          <div class="card-header">
-            <div class="card-icon icon-purple">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <div>
-              <h1 class="card-title">Konfigurasi Awal</h1>
-              <p class="card-desc" id="step1-desc">
-                Tentukan jumlah alternatif dan kriteria untuk memulai
-                perhitungan AHP.
-              </p>
-            </div>
-          </div>
-
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label class="form-label" for="num-alternatives">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  />
-                  <circle
-                    cx="9"
-                    cy="7"
-                    r="4"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  />
-                  <path
-                    d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                  />
-                </svg>
-                Jumlah Alternatif (A)
-              </label>
-              <div class="number-input-wrapper">
-                <button
-                  class="num-btn"
-                  id="dec-alt"
-                  onclick="adjustNum('num-alternatives', -1)"
-                  aria-label="Kurangi alternatif"
-                >
-                  âˆ’
-                </button>
-                <input
-                  type="number"
-                  id="num-alternatives"
-                  class="form-input num-input"
-                  value="3"
-                  min="2"
-                  max="20"
-                />
-                <button
-                  class="num-btn"
-                  id="inc-alt"
-                  onclick="adjustNum('num-alternatives', 1)"
-                  aria-label="Tambah alternatif"
-                >
-                  +
-                </button>
-              </div>
-              <span class="form-hint"
-                >Contoh: A1, A2, A3 â€¦ (min: 2, maks: 20)</span
-              >
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="num-criteria">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M9 11H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1z"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  />
-                  <path
-                    d="M20 3h-5a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  />
-                </svg>
-                Jumlah Kriteria (C)
-              </label>
-              <div class="number-input-wrapper">
-                <button
-                  class="num-btn"
-                  id="dec-crit"
-                  onclick="adjustNum('num-criteria', -1)"
-                  aria-label="Kurangi kriteria"
-                >
-                  âˆ’
-                </button>
-                <input
-                  type="number"
-                  id="num-criteria"
-                  class="form-input num-input"
-                  value="3"
-                  min="2"
-                  max="15"
-                />
-                <button
-                  class="num-btn"
-                  id="inc-crit"
-                  onclick="adjustNum('num-criteria', 1)"
-                  aria-label="Tambah kriteria"
-                >
-                  +
-                </button>
-              </div>
-              <span class="form-hint"
-                >Contoh: C1, C2, C3 â€¦ (min: 2, maks: 15)</span
-              >
-            </div>
-          </div>
-
-          <!-- Method-specific parameters -->
-          <div id="method-params" style="display: none"></div>
-
-          <div class="form-group" style="margin-bottom: 2rem">
-            <label class="form-label">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              Metode Pemrosesan Angka Komputer (Presisi)
-            </label>
-            <div
-              class="type-toggle"
-              style="
-                display: flex;
-                width: 100%;
-                border-radius: var(--radius-md);
-              "
-            >
-              <button
-                class="type-btn active-benefit"
-                id="prec-manual"
-                onclick="setPrecision('manual')"
-                type="button"
-                style="flex: 1; padding: 0.8rem; text-align: left"
-              >
-                Langkah Manual (Pembulatan 4 Desimal)<br />
-                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
-                  >Komputer mencatat memori 0.3333 murni (Hasil cocok dengan
-                  kertas kalkulator)</span
-                >
-              </button>
-              <button
-                class="type-btn"
-                id="prec-manual3"
-                onclick="setPrecision('manual3')"
-                type="button"
-                style="flex: 1; padding: 0.8rem; text-align: left"
-              >
-                Langkah Manual (Pembulatan 3 Desimal)<br />
-                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
-                  >Komputer mencatat memori 0.333 murni (Hasil cocok dengan
-                  perhitungan 3 angka desimal)</span
-                >
-              </button>
-              <button
-                class="type-btn"
-                id="prec-max"
-                onclick="setPrecision('max')"
-                type="button"
-                style="flex: 1; padding: 0.8rem; text-align: left"
-              >
-                Float Sistem (Akurasi Tinggi Komputer)<br />
-                <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8"
-                  >Komputer mencatat memori 0.333333... murni (Secara angka
-                  pasti lebih akurat)</span
-                >
-              </button>
-            </div>
-          </div>
-
-          <!-- Preview -->
-          <div class="preview-box" id="config-preview">
-            <div class="preview-title">Preview Konfigurasi</div>
-            <div class="preview-chips" id="preview-chips"></div>
-          </div>
-
-          <div class="btn-row">
-            <button
-              class="btn btn-primary"
-              id="btn-to-step2"
-              onclick="goToStep(2)"
-            >
-              Lanjutkan ke Pairwise Comparison
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M5 12h14M12 5l7 7-7 7"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== STEP 2: AHP Pairwise Comparison ===== -->
-      <section class="step-panel" id="step-2">
-        <div class="card glass-card">
-          <div class="card-header">
-            <div class="card-icon icon-cyan">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </div>
-            <div>
-              <h2 class="card-title">Pairwise Comparison AHP</h2>
-              <p class="card-desc">
-                Bandingkan setiap kriteria secara berpasangan untuk menentukan bobot prioritas.
-              </p>
-            </div>
-          </div>
-
-          <!-- AHP pairwise comparison section -->
-          <div id="ahp-section">
-            <div class="criteria-table-wrapper" id="ahp-criteria-names">
-              <!-- AHP criteria name inputs -->
-            </div>
-            <div id="ahp-pairwise-wrapper" style="margin-top: 1.5rem">
-              <!-- AHP pairwise comparison matrix -->
-            </div>
-            <div id="ahp-consistency" style="margin-top: 1rem">
-              <!-- AHP consistency check results -->
-            </div>
-          </div>
-
-          <div class="btn-row" id="ahp-btn-row">
-            <button class="btn btn-ghost" onclick="goToStep(1)">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M19 12H5M12 19l-7-7 7-7"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              Kembali
-            </button>
-            <button
-              class="btn btn-primary"
-              id="btn-ahp-calculate"
-              onclick="calculateAHPStep2()"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9m0 0h18"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              Hitung AHP
-            </button>
-            <button
-              class="btn btn-success"
-              id="btn-ahp-subkriteria"
-              onclick="goToAHPSubKriteriaStep()"
-              style="display:none"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9m0 0h18"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-              Lanjut ke Perhitungan SubKriteria
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== STEP 3: SubKriteria Range + Alternatif ===== -->
-      <section class="step-panel" id="step-3">
-        <div class="card glass-card">
-          <div class="card-header">
-            <div class="card-icon icon-emerald">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-            <div>
-              <h2 class="card-title">Matriks Nilai SubKriteria dengan Range</h2>
-              <p class="card-desc">
-                Tentukan range nilai untuk setiap kriteria. Prioritas kriteria otomatis dari AHP.
-              </p>
-            </div>
-          </div>
-
-          <div id="subkriteria-range-content" style="margin-bottom: 1.5rem;">
-            <!-- Range inputs will be generated here -->
-          </div>
-
-          <div class="preview-box" style="margin-bottom: 1.5rem;">
-            <div class="preview-title">Prioritas Kriteria (dari AHP)</div>
-            <div id="ahp-priorities-preview" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-top: 1rem;">
-              <!-- Priorities will be shown here -->
-            </div>
-          </div>
-
-          <hr style="border: none; border-top: 2px solid rgba(255,255,255,0.1); margin: 2rem 0;">
-
-          <div id="alternatives-input-section" style="margin-bottom: 2rem;">
-            <h3 style="color: var(--purple-light); margin-bottom: 1rem; font-size: 1.1rem;">Input Data Alternatif</h3>
-            <div id="alternatives-container"></div>
-            <button class="add-student-btn" type="button" onclick="addAlternativeRow(); return false;" style="width: 100%; padding: 0.75rem; margin-top: 1rem; border: 2px dashed rgba(255,255,255,0.2); background: transparent; color: var(--text-muted); border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink: 0;">
-                <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>
-                <path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              </svg>
-              <span>Tambah Alternatif</span>
-            </button>
-          </div>
-
-          <div class="btn-row" style="margin-top: 1.5rem;">
-            <button class="btn btn-ghost" onclick="goToStep(2); return false;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Kembali
-            </button>
-            <button class="btn btn-success" onclick="calculateAHPFinal(); return false;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Hitung & Lihat Ranking
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ===== STEP 4: Hasil Perhitungan ===== -->
-      <section class="step-panel" id="step-4">
-        <div class="card glass-card">
-          <div class="card-header">
-            <div class="card-icon icon-green">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </div>
-            <div>
-              <h2 class="card-title">Hasil Perhitungan Detail & Ranking</h2>
-              <p class="card-desc">Tabel detail perhitungan dan ranking alternatif.</p>
-            </div>
-          </div>
-
-          <div id="results-table-container"></div>
-
-          <div class="btn-row" style="margin-top: 1.5rem;">
-            <button class="btn btn-ghost" onclick="goToStep(3); return false;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Kembali ke Data
-            </button>
-            <button class="btn btn-success" onclick="resetApp()">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <path d="M1 4v6h6M23 20v-6h-6M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-              Mulai Ulang
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Footer -->
-
-      <!-- Footer -->
-      <footer class="site-footer">
-        <p>&copy; 2026 <strong>Mas Tomi</strong>. All Rights Reserved.</p>
-        <p>SPK Calculator &mdash; Sistem Pendukung Keputusan Multi-Metode</p>
-        <p class="footer-sub">
-          Semua perhitungan dilakukan secara transparan dengan presisi.
-        </p>
-      </footer>
-
-      <!-- Core app logic (state, utilities, shared renderers, navigation, init) -->
-      
-      
-      <!-- Method-specific calculation modules -->
-      <script src="ahp.js"></script>
-      <script src="../pwa.js"></script>
-    </main>
-  </body>
-</html>
+<!doctype html> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+  <html lang="id"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+    <head> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <meta charset="UTF-8" /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <title>SPK Calculator - AHP | Sistem Pendukung Keputusan</title> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <meta 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        name="description" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        content="Kalkulator SPK metode AHP (Analytic Hierarchy Process) dengan pairwise comparison dan consistency check." 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <link rel="preconnect" href="https://fonts.googleapis.com" /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <link 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        href="https://fonts.googleapis.com/css2 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+  family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        rel="stylesheet" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <link rel="icon" type="image/png" href="../img/icon-spk.PNG" /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <link rel="stylesheet" href="../style.css" /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+    </head> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+    <body> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <!-- Animated background --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <div class="bg-orbs" aria-hidden="true"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <div class="orb orb-1"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <div class="orb orb-2"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <div class="orb orb-3"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <!-- Header --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <header class="site-header"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <div class="header-inner"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="logo"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <a 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              href="../index.html" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              class="back-home-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              title="Kembali ke Menu Metode" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  d="M19 12H5M12 19l-7-7 7-7" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </a> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="logo-icon"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <img src="../img/icon-spk.PNG" alt="SPK" /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="logo-text"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <span class="logo-main" id="header-method-name" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                >SPK Calculator - AHP</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <span class="logo-sub" id="header-method-full" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                >Sistem Pendukung Keputusan</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="header-actions"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <a href="ahp-ai.html" class="btn btn-ai" title="Tanya AI tentang soal SPK"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              Tanya AI 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </a> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="header-badge"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <span class="badge-dot"></span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            Kalkulator Akademik 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      </header> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <!-- Main App --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      <main class="app-container" id="app"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- Step Indicator --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <nav class="step-nav" aria-label="Langkah Progress"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="step-track"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-item active" id="step-indicator-1" data-step="1"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="step-circle"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span class="step-num">1</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg class="step-check" viewBox="0 0 16 16" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M3 8l3.5 3.5L13 4" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <span class="step-label" id="step-label-1">Konfigurasi</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-line" id="step-line-1"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-item" id="step-indicator-2" data-step="2"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="step-circle"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span class="step-num">2</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg class="step-check" viewBox="0 0 16 16" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M3 8l3.5 3.5L13 4" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <span class="step-label" id="step-label-2">Pairwise AHP</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-line" id="step-line-2"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-item" id="step-indicator-3" data-step="3"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="step-circle"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span class="step-num">3</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg class="step-check" viewBox="0 0 16 16" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M3 8l3.5 3.5L13 4" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <span class="step-label" id="step-label-3">SubKriteria & Alternatif</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-line" id="step-line-3"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="step-item" id="step-indicator-4" data-step="4"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="step-circle"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span class="step-num">4</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg class="step-check" viewBox="0 0 16 16" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M3 8l3.5 3.5L13 4" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <span class="step-label" id="step-label-4">Hasil & Ranking</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </nav> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- ===== STEP 1: Konfigurasi ===== --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <section class="step-panel active" id="step-1"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="card glass-card"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="card-header"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="card-icon icon-purple"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <h1 class="card-title">Konfigurasi Awal</h1> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <p class="card-desc" id="step1-desc"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Tentukan jumlah alternatif dan kriteria untuk memulai 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  perhitungan AHP. 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="form-grid-2"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="form-group"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <label class="form-label" for="num-alternatives"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    <circle 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      cx="9" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      cy="7" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      r="4" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Jumlah Alternatif (A) 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </label> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <div class="number-input-wrapper"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    class="num-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    id="dec-alt" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    onclick="adjustNum('num-alternatives', -1)" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    aria-label="Kurangi alternatif" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                     
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <input 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    type="number" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    id="num-alternatives" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    class="form-input num-input" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    value="3" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    min="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    max="20" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    class="num-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    id="inc-alt" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    onclick="adjustNum('num-alternatives', 1)" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    aria-label="Tambah alternatif" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    + 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span class="form-hint" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  >Contoh: A1, A2, A3 - (min: 2, maks: 20)  
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+  - 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   (min: 2, maks: 20)</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="form-group"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <label class="form-label" for="num-criteria"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      d="M9 11H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-7a1 1 0 0 0-1-1z" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      d="M20 3h-5a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1z" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                      stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Jumlah Kriteria (C) 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </label> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <div class="number-input-wrapper"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    class="num-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    id="dec-crit" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    onclick="adjustNum('num-criteria', -1)" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    aria-label="Kurangi kriteria" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                     
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <input 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    type="number" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    id="num-criteria" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    class="form-input num-input" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    value="3" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    min="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    max="15" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    class="num-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    id="inc-crit" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    onclick="adjustNum('num-criteria', 1)" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    aria-label="Tambah kriteria" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    + 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span class="form-hint" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  >Contoh: C1, C2, C3 - (min: 2, maks: 15)  
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+  - 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   (min: 2, maks: 15)</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <!-- Method-specific parameters --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div id="method-params" style="display: none"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="form-group" style="margin-bottom: 2rem"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <label class="form-label"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Metode Pemrosesan Angka Komputer (Presisi) 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </label> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                class="type-toggle" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                style=" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  display: flex; 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  width: 100%; 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  border-radius: var(--radius-md); 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                " 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  class="type-btn active-benefit" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  id="prec-manual" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  onclick="setPrecision('manual')" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  type="button" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  style="flex: 1; padding: 0.8rem; text-align: left" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Langkah Manual (Pembulatan 4 Desimal)<br /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    >Komputer mencatat memori 0.3333 murni (Hasil cocok dengan 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    kertas kalkulator)</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  class="type-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  id="prec-manual3" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  onclick="setPrecision('manual3')" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  type="button" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  style="flex: 1; padding: 0.8rem; text-align: left" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Langkah Manual (Pembulatan 3 Desimal)<br /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    >Komputer mencatat memori 0.333 murni (Hasil cocok dengan 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    perhitungan 3 angka desimal)</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  class="type-btn" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  id="prec-max" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  onclick="setPrecision('max')" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  type="button" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  style="flex: 1; padding: 0.8rem; text-align: left" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Float Sistem (Akurasi Tinggi Komputer)<br /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <span style="font-size: 0.65rem; font-weight: 400; opacity: 0.8" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    >Komputer mencatat memori 0.333333... murni (Secara angka 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    pasti lebih akurat)</span 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <!-- Preview --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="preview-box" id="config-preview"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="preview-title">Preview Konfigurasi</div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="preview-chips" id="preview-chips"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="btn-row"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                class="btn btn-primary" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                id="btn-to-step2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                onclick="goToStep(2)" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Lanjutkan ke Pairwise Comparison 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M5 12h14M12 5l7 7-7 7" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </section> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- ===== STEP 2: AHP Pairwise Comparison ===== --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <section class="step-panel" id="step-2"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="card glass-card"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="card-header"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="card-icon icon-cyan"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <h2 class="card-title">Pairwise Comparison AHP</h2> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <p class="card-desc"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Bandingkan setiap kriteria secara berpasangan untuk menentukan bobot prioritas. 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <!-- AHP pairwise comparison section --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div id="ahp-section"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="criteria-table-wrapper" id="ahp-criteria-names"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <!-- AHP criteria name inputs --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div id="ahp-pairwise-wrapper" style="margin-top: 1.5rem"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <!-- AHP pairwise comparison matrix --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div id="ahp-consistency" style="margin-top: 1rem"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <!-- AHP consistency check results --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="btn-row" id="ahp-btn-row"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button class="btn btn-ghost" onclick="goToStep(1)"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M19 12H5M12 19l-7-7 7-7" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Kembali 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                class="btn btn-primary" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                id="btn-ahp-calculate" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                onclick="calculateAHPStep2()" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9m0 0h18" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Hitung AHP 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                class="btn btn-success" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                id="btn-ahp-subkriteria" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                onclick="goToAHPSubKriteriaStep()" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                style="display:none" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              > 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9m0 0h18" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke="currentColor" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-width="2" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linecap="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                    stroke-linejoin="round" 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  /> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Lanjut ke Perhitungan SubKriteria 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </section> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- ===== STEP 3: SubKriteria Range + Alternatif ===== --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <section class="step-panel" id="step-3"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="card glass-card"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="card-header"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="card-icon icon-emerald"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <h2 class="card-title">Matriks Nilai SubKriteria dengan Range</h2> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <p class="card-desc"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  Tentukan range nilai untuk setiap kriteria. Prioritas kriteria otomatis dari AHP. 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div id="subkriteria-range-content" style="margin-bottom: 1.5rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <!-- Range inputs will be generated here --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="preview-box" style="margin-bottom: 1.5rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="preview-title">Prioritas Kriteria (dari AHP)</div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div id="ahp-priorities-preview" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-top: 1rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <!-- Priorities will be shown here --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <hr style="border: none; border-top: 2px solid rgba(255,255,255,0.1); margin: 2rem 0;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div id="alternatives-input-section" style="margin-bottom: 2rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <h3 style="color: var(--purple-light); margin-bottom: 1rem; font-size: 1.1rem;">Input Data Alternatif</h3> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div id="alternatives-container"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button class="add-student-btn" type="button" onclick="addAlternativeRow(); return false;" style="width: 100%; padding: 0.75rem; margin-top: 1rem; border: 2px dashed rgba(255,255,255,0.2); background: transparent; color: var(--text-muted); border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 0.5rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink: 0;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M8 12h8M12 8v8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <span>Tambah Alternatif</span> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="btn-row" style="margin-top: 1.5rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button class="btn btn-ghost" onclick="goToStep(2); return false;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Kembali 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button class="btn btn-success" onclick="calculateAHPFinal(); return false;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Hitung & Lihat Ranking 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </section> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- ===== STEP 4: Hasil Perhitungan ===== --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <section class="step-panel" id="step-4"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <div class="card glass-card"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="card-header"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div class="card-icon icon-green"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M9 11l3 3L22 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <h2 class="card-title">Hasil Perhitungan Detail & Ranking</h2> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <p class="card-desc">Tabel detail perhitungan dan ranking alternatif.</p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div id="results-table-container"></div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            <div class="btn-row" style="margin-top: 1.5rem;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button class="btn btn-ghost" onclick="goToStep(3); return false;"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Kembali ke Data 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              <button class="btn btn-success" onclick="resetApp()"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                  <path d="M1 4v6h6M23 20v-6h-6M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                </svg> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+                Mulai Ulang 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+              </button> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </div> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </section> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- Footer --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- Footer --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <footer class="site-footer"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <p>&copy; 2026 <strong>Mas Tomi</strong>. All Rights Reserved.</p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <p>SPK Calculator &mdash; Sistem Pendukung Keputusan Multi-Metode</p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          <p class="footer-sub"> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+            Semua perhitungan dilakukan secara transparan dengan presisi. 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+          </p> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        </footer> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+   
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- Core app logic (state, utilities, shared renderers, navigation, init) --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+         
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+         
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <!-- Method-specific calculation modules --> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <script src="ahp.js"></script> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+        <script src="../pwa.js"></script> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+      </main> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+    </body> 
+    param($match)
+    switch ($match.Value) {
+      'é' { 'é' }
+      '—' { '-' }
+      '–' { '-' }
+      '…' { '...' }
+      '""' { '"' }
+      "''" { "'" }
+      default { ' ' }
+    }
+  </html>
