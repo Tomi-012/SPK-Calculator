@@ -298,23 +298,11 @@ function addMessage(type, content, image) {
       '</div>';
   } else if (content === 'loading') {
     messageDiv.innerHTML =
-      '<div class="ai-avatar-small">' +
-        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none">' +
-          '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>' +
-          '<path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-        '</svg>' +
-      '</div>' +
       '<div class="message-content">' +
         '<div class="loading-dots"><span></span><span></span><span></span></div>' +
       '</div>';
   } else {
     messageDiv.innerHTML =
-      '<div class="ai-avatar-small">' +
-        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none">' +
-          '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>' +
-          '<path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-        '</svg>' +
-      '</div>' +
       '<div class="message-content">' +
         '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
       '</div>';
@@ -330,12 +318,6 @@ function updateMessage(messageId, content, model) {
   if (!messageDiv) return;
 
   messageDiv.innerHTML =
-    '<div class="ai-avatar-small">' +
-      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none">' +
-        '<path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8z" fill="currentColor"/>' +
-        '<path d="M12 6v6l4 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
-      '</svg>' +
-    '</div>' +
     '<div class="message-content">' +
       '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
       (model ? '<span class="model-tag">' + model + '</span>' : '') +
