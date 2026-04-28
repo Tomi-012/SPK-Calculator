@@ -1,4 +1,4 @@
-var CACHE_NAME = 'spk-calc-v4';
+var CACHE_NAME = 'spk-calc-v5';
 
 // Only pre-cache static assets that rarely change
 // HTML and JS files are fetched from network first (see fetch handler)
