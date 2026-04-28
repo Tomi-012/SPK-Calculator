@@ -351,3 +351,162 @@ function escapeHtml(text) {
 // ===== INIT =====
 loadChatFromStorage();
 messageInput.focus();
+
+// ===== CUSTOM SELECT DROPDOWN =====
+(function() {
+  var nativeSelect = document.getElementById('ai-model-select');
+  if (!nativeSelect) return;
+
+  // Hide native select
+  nativeSelect.style.display = 'none';
+
+  // Create custom dropdown structure
+  var customSelect = document.createElement('div');
+  customSelect.className = 'custom-select';
+
+  // Create trigger button
+  var trigger = document.createElement('button');
+  trigger.className = 'custom-select-trigger';
+  trigger.type = 'button';
+
+  var valueSpan = document.createElement('span');
+  valueSpan.className = 'custom-select-value';
+  valueSpan.textContent = nativeSelect.options[nativeSelect.selectedIndex].text;
+
+  var arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  arrowSvg.setAttribute('class', 'custom-select-arrow');
+  arrowSvg.setAttribute('width', '12');
+  arrowSvg.setAttribute('height', '12');
+  arrowSvg.setAttribute('viewBox', '0 0 24 24');
+  arrowSvg.setAttribute('fill', 'none');
+  var polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  polyline.setAttribute('points', '6 9 12 15 18 9');
+  polyline.setAttribute('stroke', 'currentColor');
+  polyline.setAttribute('stroke-width', '2');
+  polyline.setAttribute('stroke-linecap', 'round');
+  polyline.setAttribute('stroke-linejoin', 'round');
+  arrowSvg.appendChild(polyline);
+
+  trigger.appendChild(valueSpan);
+  trigger.appendChild(arrowSvg);
+
+  // Create options panel
+  var optionsPanel = document.createElement('div');
+  optionsPanel.className = 'custom-select-options';
+
+  // Build options from native select
+  var children = nativeSelect.children;
+  for (var i = 0; i < children.length; i++) {
+    var child = children[i];
+    if (child.tagName === 'OPTGROUP') {
+      // Create group label
+      var groupLabel = document.createElement('div');
+      groupLabel.className = 'custom-select-group-label';
+      groupLabel.textContent = child.label;
+      optionsPanel.appendChild(groupLabel);
+
+      // Add options from this group
+      var groupOptions = child.children;
+      for (var j = 0; j < groupOptions.length; j++) {
+        var opt = groupOptions[j];
+        var optionDiv = document.createElement('div');
+        optionDiv.className = 'custom-select-option';
+        optionDiv.setAttribute('data-value', opt.value);
+        optionDiv.textContent = opt.text;
+        if (opt.value === nativeSelect.value) {
+          optionDiv.classList.add('selected');
+        }
+        optionsPanel.appendChild(optionDiv);
+      }
+    } else if (child.tagName === 'OPTION') {
+      var optionDiv = document.createElement('div');
+      optionDiv.className = 'custom-select-option';
+      optionDiv.setAttribute('data-value', child.value);
+      optionDiv.textContent = child.text;
+      if (child.value === nativeSelect.value) {
+        optionDiv.classList.add('selected');
+      }
+      optionsPanel.appendChild(optionDiv);
+    }
+  }
+
+  customSelect.appendChild(trigger);
+  customSelect.appendChild(optionsPanel);
+
+  // Insert after native select (inside .model-selector)
+  nativeSelect.parentNode.appendChild(customSelect);
+
+  // Toggle dropdown on trigger click
+  trigger.addEventListener('click', function(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var isOpen = customSelect.classList.contains('open');
+    
+    // Close all other custom selects first
+    var allSelects = document.querySelectorAll('.custom-select.open');
+    for (var k = 0; k < allSelects.length; k++) {
+      allSelects[k].classList.remove('open');
+    }
+
+    if (!isOpen) {
+      customSelect.classList.add('open');
+      // Scroll selected option into view
+      var selectedOption = optionsPanel.querySelector('.custom-select-option.selected');
+      if (selectedOption) {
+        selectedOption.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  });
+
+  // Handle option click
+  optionsPanel.addEventListener('click', function(e) {
+    var target = e.target;
+    if (!target.classList.contains('custom-select-option')) return;
+
+    var value = target.getAttribute('data-value');
+    if (!value) return;
+
+    // Update native select
+    nativeSelect.value = value;
+
+    // Update displayed text
+    valueSpan.textContent = target.textContent;
+
+    // Update selected class
+    var allOptions = optionsPanel.querySelectorAll('.custom-select-option');
+    for (var m = 0; m < allOptions.length; m++) {
+      allOptions[m].classList.remove('selected');
+    }
+    target.classList.add('selected');
+
+    // Close dropdown
+    customSelect.classList.remove('open');
+  });
+
+  // Close on outside click
+  document.addEventListener('click', function(e) {
+    if (!customSelect.contains(e.target)) {
+      customSelect.classList.remove('open');
+    }
+  });
+
+  // Close on escape key
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && customSelect.classList.contains('open')) {
+      customSelect.classList.remove('open');
+      trigger.focus();
+    }
+  });
+
+  // Sync when native select changes programmatically
+  nativeSelect.addEventListener('change', function() {
+    valueSpan.textContent = nativeSelect.options[nativeSelect.selectedIndex].text;
+    var allOptions = optionsPanel.querySelectorAll('.custom-select-option');
+    for (var n = 0; n < allOptions.length; n++) {
+      allOptions[n].classList.remove('selected');
+      if (allOptions[n].getAttribute('data-value') === nativeSelect.value) {
+        allOptions[n].classList.add('selected');
+      }
+    }
+  });
+})();
