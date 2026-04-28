@@ -2,7 +2,7 @@
   "name": "SPK Calculator - Sistem Pendukung Keputusan",
   "short_name": "SPK Calculator",
   "description": "Kalkulator SPK multi-metode dengan tampilan log perhitungan langkah demi langkah. Transparan, akurat, dan mudah digunakan untuk tugas kuliah.",
-  "start_url": "./calculator.html",
+  "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#070b14",
   "theme_color": "#8b5cf6",
