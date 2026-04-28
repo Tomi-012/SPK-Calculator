@@ -1,6 +1,6 @@
 {
   "name": "spk-calculator",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "Sistem Pendukung Keputusan Multi-Metode Calculator",
   "scripts": {
     "dev": "node server.js",
@@ -11,7 +11,19 @@
     "cors": "^2.8.5",
     "dotenv": "^16.3.1"
   },
-  "keywords": ["spk", "saw", "wp", "ahp", "topsis", "moora", "vikor", "promethee", "electre", "waspas", "smart"],
+  "keywords": [
+    "spk",
+    "saw",
+    "wp",
+    "ahp",
+    "topsis",
+    "moora",
+    "vikor",
+    "promethee",
+    "electre",
+    "waspas",
+    "smart"
+  ],
   "author": "Mas Tomi",
   "license": "MIT"
 }
