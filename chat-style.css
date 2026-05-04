@@ -289,8 +289,8 @@ body {
   font-family: var(--font-mono, 'JetBrains Mono', monospace);
   font-size: 0.82rem;
   font-weight: 500;
-  width: 100%;
-  max-width: 100%;
+  width: fit-content;
+  min-width: 160px;
   position: relative;
 }
 

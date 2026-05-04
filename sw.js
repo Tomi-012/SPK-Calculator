@@ -1,4 +1,4 @@
-var CACHE_NAME = 'spk-calc-v5';
+var CACHE_NAME = 'spk-calc-v6';
 
 // Only pre-cache static assets that rarely change
 // HTML and JS files are fetched from network first (see fetch handler)
@@ -67,8 +67,10 @@ self.addEventListener('fetch', function(event) {
 
   var isJS = url.pathname.endsWith('.js');
 
-  // HTML and JS: network-first (always get latest version)
-  if (isHTML || isJS) {
+  var isCSS = url.pathname.endsWith('.css');
+
+  // HTML, JS, and CSS: network-first (always get latest version)
+  if (isHTML || isJS || isCSS) {
     event.respondWith(
       fetch(event.request).then(function(response) {
         // Cache the fresh copy
