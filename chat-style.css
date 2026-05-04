@@ -219,7 +219,7 @@ body {
 /* Input Area */
 .chat-input-area {
   padding: 1rem 1.5rem;
-  background: var(--card);
+  background: #0d1526;
   border-top: 1px solid var(--border);
   position: sticky;
   bottom: 0;
