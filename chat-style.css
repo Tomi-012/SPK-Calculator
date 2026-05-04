@@ -342,7 +342,7 @@ body {
 
 .custom-select-options {
   position: absolute;
-  top: calc(100% + 4px);
+  bottom: calc(100% + 4px);
   left: 0;
   right: 0;
   min-width: 100%;
@@ -352,7 +352,7 @@ body {
   max-height: 0;
   overflow-y: hidden;
   overflow-x: hidden;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.4);
   z-index: 200;
   padding: 0;
   visibility: hidden;
