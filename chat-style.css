@@ -24,7 +24,7 @@ body {
   align-items: center;
   gap: 1rem;
   padding: 1rem 1.5rem;
-  background: var(--card);
+  background: #0d1526;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
