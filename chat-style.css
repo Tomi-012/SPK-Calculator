@@ -641,6 +641,7 @@ body {
   border-collapse: collapse;
   margin: 0.75rem 0;
   font-size: 0.85rem;
+  word-break: break-word;
 }
 
 .markdown-body thead th {
@@ -650,13 +651,15 @@ body {
   padding: 0.5rem 0.75rem;
   text-align: left;
   border: 1px solid var(--border);
-  white-space: nowrap;
+  white-space: normal;
+  word-break: break-word;
 }
 
 .markdown-body tbody td {
   padding: 0.4rem 0.75rem;
   border: 1px solid var(--border);
   color: var(--text);
+  word-break: break-word;
 }
 
 .markdown-body tbody tr:nth-child(even) {
@@ -982,3 +985,4 @@ body {
     font-size: 0.78rem;
   }
 }
+/* Removed mobile table adjustments */

@@ -961,16 +961,10 @@ document.addEventListener('DOMContentLoaded', function () {
  */
 
 function calculateTOPSIS() {
-  var d = getCommonData(),
-    na = d.na,
-    nc = d.nc,
-    crit = d.crit,
-    mat = d.mat;
-  var mm = getColMaxMin(mat, nc),
-    colMax = mm.colMax,
-    colMin = mm.colMin;
+  var d = getCommonData(), na = d.na, nc = d.nc, crit = d.crit, mat = d.mat;
+  var mm = getColMaxMin(mat, nc), colMax = mm.colMax, colMin = mm.colMin;
 
-  // Vector normalization
+  // Step 1: Normalisasi - hitung akar kuadrat per kolom kriteria
   var sqrtSumSq = [];
   for (var j = 0; j < nc; j++) {
     var ss = 0;
@@ -978,23 +972,23 @@ function calculateTOPSIS() {
     sqrtSumSq[j] = Math.sqrt(ss);
   }
 
+  // Step 2: Hitung r (normalisasi vektor)
   var R = [];
   for (var i = 0; i < na; i++) {
     R[i] = [];
     for (var j = 0; j < nc; j++)
-      R[i][j] = sqrtSumSq[j] !== 0 ? R4(mat[i][j] / sqrtSumSq[j]) : 0;
+      R[i][j] = sqrtSumSq[j] !== 0 ? mat[i][j] / sqrtSumSq[j] : 0;
   }
 
-  // Weighted normalized
+  // Step 3: Hitung y (normalisasi terbobot)
   var Y = [];
   for (var i = 0; i < na; i++) {
     Y[i] = [];
-    for (var j = 0; j < nc; j++) Y[i][j] = R4(R[i][j] * crit[j].weight);
+    for (var j = 0; j < nc; j++) Y[i][j] = R[i][j] * crit[j].weight;
   }
 
-  // Ideal solutions
-  var Aplus = [],
-    Aminus = [];
+  // Step 4: Ideal positif dan negatif
+  var Aplus = [], Aminus = [];
   for (var j = 0; j < nc; j++) {
     var col = [];
     for (var i = 0; i < na; i++) col.push(Y[i][j]);
@@ -1007,101 +1001,199 @@ function calculateTOPSIS() {
     }
   }
 
-  // Distance
-  var Dplus = [],
-    Dminus = [];
+  // Step 5: Jarak D+ dan D-
+  var Dplus = [], Dminus = [];
+  var DplusDetail = [], DminusDetail = [];
   for (var i = 0; i < na; i++) {
-    var sp = 0,
-      sm = 0;
+    var sp = 0, sm = 0;
+    DplusDetail[i] = []; DminusDetail[i] = [];
     for (var j = 0; j < nc; j++) {
-      sp += Math.pow(Y[i][j] - Aplus[j], 2);
-      sm += Math.pow(Y[i][j] - Aminus[j], 2);
+      var dpVal = Math.pow(Y[i][j] - Aplus[j], 2);
+      var dmVal = Math.pow(Y[i][j] - Aminus[j], 2);
+      DplusDetail[i][j] = dpVal;
+      DminusDetail[i][j] = dmVal;
+      sp += dpVal; sm += dmVal;
     }
-    Dplus[i] = R4(Math.sqrt(sp));
-    Dminus[i] = R4(Math.sqrt(sm));
+    Dplus[i] = Math.sqrt(sp);
+    Dminus[i] = Math.sqrt(sm);
   }
 
-  // Closeness
-  var C = [];
+  // Step 6: Kedekatan relatif
+  var CV = [];
   for (var i = 0; i < na; i++)
-    C[i] =
-      Dplus[i] + Dminus[i] !== 0 ? R4(Dminus[i] / (Dplus[i] + Dminus[i])) : 0;
+    CV[i] = (Dplus[i] + Dminus[i]) !== 0 ? Dminus[i] / (Dplus[i] + Dminus[i]) : 0;
 
-  var ranked = C.map(function (c, i) {
+  var ranked = CV.map(function(c, i) {
     return { alt: 'A' + (i + 1), score: c };
-  }).sort(function (a, b) {
-    return b.score - a.score;
-  });
+  }).sort(function(a, b) { return b.score - a.score; });
 
-  var html = renderBanner(
-    ranked[0],
-    'TOPSIS',
-    'Kedekatan relatif (C) tertinggi',
-  );
+  // ============ RENDER HTML ============
+  var html = renderBanner(ranked[0], 'TOPSIS', 'Kedekatan relatif (V) tertinggi');
   html += renderOriginalMatrix(mat, crit, colMax, colMin);
-  html += renderNormMatrix(
-    R,
-    crit,
-    'Langkah 2 \u2014 Matriks Normalisasi Vektor (R)',
-    'r<sub>ij</sub> = x<sub>ij</sub> / \u221A(\u03A3 x<sub>kj</sub>\u00B2)',
-  );
-  html += renderNormMatrix(
-    Y,
-    crit,
-    'Langkah 3 \u2014 Matriks Normalisasi Terbobot (Y)',
-    'y<sub>ij</sub> = w<sub>j</sub> \u00D7 r<sub>ij</sub>',
-  );
 
-  // A+ and A-
-  var apTds = '',
-    amTds = '';
+  // --- Langkah 2: Normalisasi Pembagi ---
+  var normHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CHART + ' Langkah 2 \u2014 Normalisasi (Pembagi per Kriteria)</div>' +
+    '<div style="padding:0.5rem 0;">';
   for (var j = 0; j < nc; j++) {
-    apTds +=
-      '<td class="norm-value" style="color:var(--green-light)">' +
-      fmt(Aplus[j]) +
-      '</td>';
-    amTds +=
-      '<td class="norm-value" style="color:var(--red)">' +
-      fmt(Aminus[j]) +
-      '</td>';
+    var parts = [];
+    for (var i = 0; i < na; i++) parts.push(mat[i][j] + '\u00B2');
+    var sqParts = [];
+    for (var i = 0; i < na; i++) sqParts.push(mat[i][j] * mat[i][j]);
+    var sumSq = sqParts.reduce(function(a,b){return a+b;},0);
+    normHtml += '<div class="calc-step-text" style="margin-bottom:0.75rem;padding:0.6rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--cyan); word-break:break-word;">' +
+      '<strong style="color:var(--cyan)">' + crit[j].label + '</strong> = \u221A(' + parts.join(' + ') + ')' +
+      ' = \u221A(' + sqParts.join(' + ') + ')' +
+      ' = \u221A(' + sumSq + ')' +
+      ' = <strong style="color:var(--green-light)">' + sqrtSumSq[j].toFixed(2) + '</strong></div>';
   }
-  var idealThs = '';
-  for (var j = 0; j < nc; j++) idealThs += '<th>' + crit[j].label + '</th>';
-  html +=
-    '<div class="result-section"><div class="result-card">' +
-    '<div class="result-title">' +
-    ICON_PLUS +
-    ' Langkah 4 \u2014 Solusi Ideal Positif (A\u207A) & Negatif (A\u207B)</div>' +
-    '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr><th></th>' +
-    idealThs +
-    '</tr></thead><tbody>' +
-    '<tr><td style="font-weight:700;color:var(--green-light)">A\u207A</td>' +
-    apTds +
-    '</tr>' +
-    '<tr><td style="font-weight:700;color:var(--red)">A\u207B</td>' +
-    amTds +
-    '</tr></tbody></table></div></div></div>';
+  normHtml += '</div></div></div>';
+  html += normHtml;
 
-  // Distance & Closeness
-  var distRows = '';
+  // --- Langkah 3: Hitung r per alternatif ---
+  var rHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CHART + ' Langkah 3 \u2014 Matriks Normalisasi (r)</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">r<sub>ij</sub> = x<sub>ij</sub> / \u221A(\u03A3 x<sub>kj</sub>\u00B2)</code></p>' +
+    '<div style="padding:0.25rem 0;">';
   for (var i = 0; i < na; i++) {
-    distRows +=
-      '<tr><td><span class="label-alt">A' +
-      (i + 1) +
-      '</span></td><td>' +
-      fmt(Dplus[i]) +
-      '</td><td>' +
-      fmt(Dminus[i]) +
-      '</td><td class="norm-value" style="color:var(--green-light);font-weight:700">' +
-      fmt(C[i]) +
-      '</td></tr>';
+    rHtml += '<div class="calc-step-text" style="margin-bottom:0.75rem;padding:0.6rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--amber); word-break:break-word;">' +
+      '<strong style="color:var(--amber)">A' + (i+1) + '</strong><br/>';
+    for (var j = 0; j < nc; j++) {
+      rHtml += '<span style="margin-left:1rem">r<sub>' + (i+1) + '' + (j+1) + '</sub> = ' +
+        mat[i][j] + ' / ' + sqrtSumSq[j].toFixed(2) + ' = <strong style="color:var(--cyan)">' + R[i][j].toFixed(4) + '</strong></span><br/>';
+    }
+    rHtml += '</div>';
   }
-  html += renderGenericTable(
-    'Langkah 5 \u2014 Jarak & Kedekatan Relatif',
-    ICON_CALC,
-    ['Alternatif', 'D\u207A', 'D\u207B', 'C (Kedekatan)'],
-    distRows,
-  );
+  var rThs = '<tr><th>Alternatif</th>';
+  for (var j = 0; j < nc; j++) rThs += '<th>' + crit[j].label + ' <span class="type-badge ' + crit[j].type + '" style="font-size:0.6rem">' + crit[j].type + '</span></th>';
+  rThs += '</tr>';
+  var rTrs = '';
+  for (var i = 0; i < na; i++) {
+    rTrs += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>';
+    for (var j = 0; j < nc; j++) rTrs += '<td><span class="norm-value">' + R[i][j].toFixed(4) + '</span></td>';
+    rTrs += '</tr>';
+  }
+  rHtml += '</div><div class="table-scroll-wrapper"><table class="norm-table"><thead>' + rThs + '</thead><tbody>' + rTrs + '</tbody></table></div></div></div>';
+  html += rHtml;
+
+  // --- Langkah 4: Hitung y per alternatif ---
+  var yHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CHART + ' Langkah 4 \u2014 Matriks Normalisasi Terbobot (y)</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">y<sub>ij</sub> = w<sub>j</sub> \u00D7 r<sub>ij</sub></code></p>' +
+    '<div style="padding:0.25rem 0;">';
+  for (var i = 0; i < na; i++) {
+    yHtml += '<div class="calc-step-text" style="margin-bottom:0.75rem;padding:0.6rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--green); word-break:break-word;">' +
+      '<strong style="color:var(--green)">A' + (i+1) + '</strong><br/>';
+    for (var j = 0; j < nc; j++) {
+      yHtml += '<span style="margin-left:1rem">y<sub>' + (i+1) + '' + (j+1) + '</sub> = ' +
+        R[i][j].toFixed(4) + ' \u00D7 (' + crit[j].weight + ') = <strong style="color:var(--cyan)">' + Y[i][j].toFixed(4) + '</strong></span><br/>';
+    }
+    yHtml += '</div>';
+  }
+  var yThs = '<tr><th>Alternatif</th>';
+  for (var j = 0; j < nc; j++) yThs += '<th>' + crit[j].label + '</th>';
+  yThs += '</tr>';
+  var yTrs = '';
+  for (var i = 0; i < na; i++) {
+    yTrs += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>';
+    for (var j = 0; j < nc; j++) yTrs += '<td><span class="norm-value">' + Y[i][j].toFixed(4) + '</span></td>';
+    yTrs += '</tr>';
+  }
+  yHtml += '</div><div class="table-scroll-wrapper"><table class="norm-table"><thead>' + yThs + '</thead><tbody>' + yTrs + '</tbody></table></div></div></div>';
+  html += yHtml;
+
+  // --- Langkah 5: Ideal Positif & Negatif ---
+  var idealHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_PLUS + ' Langkah 5 \u2014 Tentukan Ideal Positif dan Negatif</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem">' +
+    'Untuk <strong>BENEFIT</strong>: Ideal Positif = Maks, Ideal Negatif = Min<br/>' +
+    'Untuk <strong>COST</strong>: Ideal Positif = Min, Ideal Negatif = Maks</p>' +
+    '<div style="padding:0.25rem 0;">';
+  for (var j = 0; j < nc; j++) {
+    var yVals = [];
+    for (var i = 0; i < na; i++) yVals.push(Y[i][j].toFixed(4));
+    idealHtml += '<div class="calc-step-text" style="margin-bottom:0.5rem;padding:0.5rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid ' + (crit[j].type === 'benefit' ? 'var(--green)' : 'var(--red)') + '; word-break:break-word;">' +
+      '<strong style="color:' + (crit[j].type === 'benefit' ? 'var(--green-light)' : 'var(--red)') + '">' + crit[j].label + ' (' + crit[j].type.toUpperCase() + ')</strong> = ' + yVals.join(' , ') +
+      ' &rarr; Positif = <strong style="color:var(--green-light)">' + Aplus[j].toFixed(4) + '</strong>' +
+      ' , Negatif = <strong style="color:var(--red)">' + Aminus[j].toFixed(4) + '</strong></div>';
+  }
+  var apVals = [], amVals = [], apLabels = [], amLabels = [];
+  for (var j = 0; j < nc; j++) {
+    apVals.push(Aplus[j].toFixed(4)); amVals.push(Aminus[j].toFixed(4));
+    apLabels.push('y' + (j+1) + '\u207A'); amLabels.push('y' + (j+1) + '\u207B');
+  }
+  idealHtml += '<div class="calc-step-text" style="margin-top:0.75rem;padding:0.6rem 0.8rem;background:rgba(52,211,153,0.08);border-radius:8px; word-break:break-word;">' +
+    '<strong style="color:var(--green-light)">Ideal Positif</strong> = ' + apVals.join(' , ') + '<br/>' +
+    '<span style="color:var(--text-muted);font-size:0.8rem">' + apLabels.join(' , ') + '</span></div>' +
+    '<div class="calc-step-text" style="margin-top:0.5rem;padding:0.6rem 0.8rem;background:rgba(239,68,68,0.08);border-radius:8px; word-break:break-word;">' +
+    '<strong style="color:var(--red)">Ideal Negatif</strong> = ' + amVals.join(' , ') + '<br/>' +
+    '<span style="color:var(--text-muted);font-size:0.8rem">' + amLabels.join(' , ') + '</span></div>';
+  idealHtml += '</div></div></div>';
+  html += idealHtml;
+
+  // --- Langkah 6: Rumus & Perhitungan D+ dan D- ---
+  var dHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Langkah 6 \u2014 Jarak Solusi Ideal (D\u207A dan D\u207B)</div>';
+  var rumusParts = [], rumusPartsM = [];
+  for (var j = 0; j < nc; j++) {
+    rumusParts.push('(y<sub>i' + (j+1) + '</sub> - y<sub>' + (j+1) + '</sub>\u207A)\u00B2');
+    rumusPartsM.push('(y<sub>i' + (j+1) + '</sub> - y<sub>' + (j+1) + '</sub>\u207B)\u00B2');
+  }
+  dHtml += '<div style="margin-bottom:1rem;padding:0.6rem 0.8rem;background:rgba(255,255,255,0.04);border-radius:8px; word-break:break-word;">' +
+    '<strong>Rumus:</strong><br/>' +
+    '<code style="font-family:var(--font-mono);font-size:0.82rem">D<sub>i</sub>\u207A = \u221A[ ' + rumusParts.join(' + ') + ' ]</code><br/>' +
+    '<code style="font-family:var(--font-mono);font-size:0.82rem">D<sub>i</sub>\u207B = \u221A[ ' + rumusPartsM.join(' + ') + ' ]</code></div>';
+  for (var i = 0; i < na; i++) {
+    var dpParts1 = [], dpParts2 = [], dpSum = 0;
+    for (var j = 0; j < nc; j++) {
+      dpParts1.push('(' + Y[i][j].toFixed(4) + ' - ' + Aplus[j].toFixed(4) + ')\u00B2');
+      dpParts2.push(DplusDetail[i][j].toFixed(8));
+      dpSum += DplusDetail[i][j];
+    }
+    dHtml += '<div class="calc-step-text" style="margin-bottom:0.5rem;padding:0.6rem 0.8rem;background:rgba(52,211,153,0.05);border-radius:8px;border-left:3px solid var(--green); word-break:break-word;">' +
+      '<strong style="color:var(--green-light)">D' + (i+1) + '\u207A</strong> = \u221A[ ' + dpParts1.join(' + ') + ' ]<br/>' +
+      '<span style="margin-left:2.5rem">= \u221A[ ' + dpParts2.join(' + ') + ' ]</span><br/>' +
+      '<span style="margin-left:2.5rem">= \u221A(' + dpSum.toFixed(8) + ')</span><br/>' +
+      '<span style="margin-left:2.5rem">= <strong style="color:var(--cyan)">' + Dplus[i].toFixed(4) + '</strong></span></div>';
+    var dmParts1 = [], dmParts2 = [], dmSum = 0;
+    for (var j = 0; j < nc; j++) {
+      dmParts1.push('(' + Y[i][j].toFixed(4) + ' - ' + Aminus[j].toFixed(4) + ')\u00B2');
+      dmParts2.push(DminusDetail[i][j].toFixed(8));
+      dmSum += DminusDetail[i][j];
+    }
+    dHtml += '<div class="calc-step-text" style="margin-bottom:0.75rem;padding:0.6rem 0.8rem;background:rgba(239,68,68,0.05);border-radius:8px;border-left:3px solid var(--red); word-break:break-word;">' +
+      '<strong style="color:var(--red)">D' + (i+1) + '\u207B</strong> = \u221A[ ' + dmParts1.join(' + ') + ' ]<br/>' +
+      '<span style="margin-left:2.5rem">= \u221A[ ' + dmParts2.join(' + ') + ' ]</span><br/>' +
+      '<span style="margin-left:2.5rem">= \u221A(' + dmSum.toFixed(8) + ')</span><br/>' +
+      '<span style="margin-left:2.5rem">= <strong style="color:var(--cyan)">' + Dminus[i].toFixed(4) + '</strong></span></div>';
+  }
+  dHtml += '</div></div>';
+  html += dHtml;
+
+  // --- Langkah 7: Kedekatan Relatif (V) ---
+  var vHtml = '<div class="result-section"><div class="result-card">' +
+    '<div class="result-title">' + ICON_CALC + ' Langkah 7 \u2014 Kedekatan Relatif (V)</div>' +
+    '<p style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.5rem">Rumus: <code style="background:rgba(255,255,255,0.06);padding:0.2rem 0.5rem;border-radius:4px;font-family:var(--font-mono)">V<sub>i</sub> = D<sub>i</sub>\u207B / (D<sub>i</sub>\u207B + D<sub>i</sub>\u207A)</code></p>' +
+    '<div style="padding:0.25rem 0;">';
+  for (var i = 0; i < na; i++) {
+    var total = Dminus[i] + Dplus[i];
+    vHtml += '<div class="calc-step-text" style="margin-bottom:0.5rem;padding:0.5rem 0.8rem;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--cyan); word-break:break-word;">' +
+      '<strong style="color:var(--cyan)">V' + (i+1) + '</strong> = ' + Dminus[i].toFixed(4) + ' / (' + Dminus[i].toFixed(4) + ' + ' + Dplus[i].toFixed(4) + ')' +
+      ' = ' + Dminus[i].toFixed(4) + ' / ' + total.toFixed(4) +
+      ' = <strong style="color:var(--green-light)">' + CV[i].toFixed(4) + '</strong></div>';
+  }
+  vHtml += '</div>';
+  var vRows = '';
+  for (var i = 0; i < na; i++) {
+    vRows += '<tr><td><span class="label-alt">A' + (i+1) + '</span></td>' +
+      '<td>' + Dplus[i].toFixed(4) + '</td>' +
+      '<td>' + Dminus[i].toFixed(4) + '</td>' +
+      '<td class="norm-value" style="color:var(--green-light);font-weight:700">' + CV[i].toFixed(4) + '</td></tr>';
+  }
+  vHtml += '<div class="table-scroll-wrapper"><table class="norm-table"><thead><tr><th>Alternatif</th><th>D\u207A</th><th>D\u207B</th><th>V (Kedekatan)</th></tr></thead><tbody>' + vRows + '</tbody></table></div></div></div>';
+  html += vHtml;
+
+  // --- Ranking ---
   html += renderRanking(ranked, 'TOPSIS');
   document.getElementById('results-table-container').innerHTML = html;
 }

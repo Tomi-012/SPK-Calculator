@@ -1404,11 +1404,15 @@ body {
   .norm-table th {
     padding: 0.5rem 0.6rem;
     font-size: 0.6rem;
+    white-space: normal;
+    word-break: break-word;
   }
 
   .norm-table td {
     padding: 0.45rem 0.5rem;
     font-size: 0.72rem;
+    white-space: normal;
+    word-break: break-word;
   }
 
   /* Calculation Log */
@@ -1815,11 +1819,15 @@ body {
   .norm-table th {
     padding: 0.4rem 0.4rem;
     font-size: 0.55rem;
+    white-space: normal;
+    word-break: break-word;
   }
 
   .norm-table td {
     padding: 0.35rem 0.35rem;
     font-size: 0.65rem;
+    white-space: normal;
+    word-break: break-word;
   }
 
   /* Table Scroll Wrapper Extra Compact */
@@ -2929,3 +2937,6 @@ body {
   align-items: center;
   gap: 1rem;
 }
+/* Removed Mobile Table Adjustments */
+.calc-step-text { font-size: 0.85rem; word-break: break-word; }
+@media (max-width: 768px) { .calc-step-text { font-size: 0.75rem; } }
