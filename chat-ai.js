@@ -56,6 +56,26 @@ function sendQuickPrompt(text) {
   sendMessage();
 }
 
+// ===== STATE GLOBAL TRACKER FOR AUTO MODE =====
+var globalFailedModels = new Set();
+var modelCooldowns = new Map();
+
+var GLM_AUTO_MODELS = [
+  "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
+  "glm-4.7", "glm-4.7-flash", "glm-4.6", "glm-4.6v",
+  "glm-4.6v-flash", "glm-4.5", "glm-4.5-flash", "glm-4.5-air"
+];
+
+var QWEN_AUTO_MODELS = [
+  "qwen3.6-plus-2026-04-02",
+  "qwen3.6-flash-2026-04-16",
+  "qwen3.5-plus",
+  "qwen3.5-flash",
+  "qwen3.6-max-preview",
+  "qwen3.6-27b",
+  "qwen3.6-35b-a3b"
+];
+
 // ===== PROVIDER DETECTION =====
 
 function detectProvider(model) {
@@ -86,19 +106,19 @@ async function sendMessage() {
 
   try {
     var provider = detectProvider(model);
-    var answer;
+    var res;
 
     if (provider === 'glm') {
-      answer = await callGLMApi(model, message, image);
+      res = await callGLMApi(model, message, image);
     } else if (provider === 'qwen') {
-      answer = await callQwenApi(model, message, image);
+      res = await callQwenApi(model, message, image);
     } else {
       throw new Error('Provider tidak dikenali untuk model: ' + model);
     }
 
-    updateMessage(loadingId, answer, model);
+    updateMessage(loadingId, res.text, res.model);
     chatHistory.push({ role: 'user', content: message || '[Gambar]' });
-    chatHistory.push({ role: 'assistant', content: answer });
+    chatHistory.push({ role: 'assistant', content: res.text });
     saveChatToStorage();
 
   } catch (error) {
@@ -110,6 +130,14 @@ async function sendMessage() {
 // ===== GLM API =====
 
 async function callGLMApi(model, question, image) {
+  if (model === 'glm-auto') {
+    return await handleAutoModeGLM(question, image);
+  }
+  var text = await callGLMApiDirect(model, question, image);
+  return { text: text, model: model };
+}
+
+async function callGLMApiDirect(model, question, image) {
   var userContent = image ? [
     { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
     { type: 'image_url', image_url: { url: image } }
@@ -139,9 +167,64 @@ async function callGLMApi(model, question, image) {
   return data.choices?.[0]?.message?.content || 'Tidak ada respons dari GLM';
 }
 
+async function handleAutoModeGLM(question, image) {
+  var listToTry = GLM_AUTO_MODELS.slice();
+  if (image) {
+    listToTry = ["glm-4.6v", "glm-4.6v-flash"].concat(
+      listToTry.filter(function(m) { return m !== "glm-4.6v" && m !== "glm-4.6v-flash"; })
+    );
+  }
+
+  var now = Date.now();
+  var validModels = listToTry.filter(function(m) {
+    if (globalFailedModels.has(m)) {
+      var cooldownStart = modelCooldowns.get(m) || 0;
+      if (now - cooldownStart < 60000) return false;
+      globalFailedModels.delete(m);
+      modelCooldowns.delete(m);
+    }
+    return true;
+  });
+
+  if (validModels.length === 0) {
+    validModels = listToTry.slice();
+  }
+
+  var lastError = null;
+  for (var i = 0; i < validModels.length; i++) {
+    var modelToTry = validModels[i];
+    console.log("[Auto Mode] Trying GLM model: " + modelToTry);
+    try {
+      var result = await callGLMApiDirect(modelToTry, question, image);
+      if (result && result.length > 5) {
+        return { text: result, model: modelToTry };
+      }
+      throw new Error("Respons kosong atau tidak valid");
+    } catch (err) {
+      console.warn("[Auto Mode] GLM Model " + modelToTry + " failed: " + err.message);
+      globalFailedModels.add(modelToTry);
+      modelCooldowns.set(modelToTry, Date.now());
+      lastError = err;
+      await new Promise(function(resolve) { setTimeout(resolve, 200); });
+    }
+  }
+
+  console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
+  var result = await callGLMApiDirect(listToTry[0], question, image);
+  return { text: result, model: listToTry[0] };
+}
+
 // ===== QWEN API =====
 
 async function callQwenApi(model, question, image) {
+  if (model === 'qwen-auto') {
+    return await handleAutoModeQwen(question, image);
+  }
+  var text = await callQwenApiDirect(model, question, image);
+  return { text: text, model: model };
+}
+
+async function callQwenApiDirect(model, question, image) {
   var userContent = image ? [
     { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
     { type: 'image_url', image_url: { url: image } }
@@ -174,6 +257,47 @@ async function callQwenApi(model, question, image) {
 
   var data = await response.json();
   return data.choices?.[0]?.message?.content || 'Tidak ada respons dari Qwen';
+}
+
+async function handleAutoModeQwen(question, image) {
+  var listToTry = QWEN_AUTO_MODELS.slice();
+  var now = Date.now();
+  var validModels = listToTry.filter(function(m) {
+    if (globalFailedModels.has(m)) {
+      var cooldownStart = modelCooldowns.get(m) || 0;
+      if (now - cooldownStart < 60000) return false;
+      globalFailedModels.delete(m);
+      modelCooldowns.delete(m);
+    }
+    return true;
+  });
+
+  if (validModels.length === 0) {
+    validModels = listToTry.slice();
+  }
+
+  var lastError = null;
+  for (var i = 0; i < validModels.length; i++) {
+    var modelToTry = validModels[i];
+    console.log("[Auto Mode] Trying Qwen model: " + modelToTry);
+    try {
+      var result = await callQwenApiDirect(modelToTry, question, image);
+      if (result && result.length > 5) {
+        return { text: result, model: modelToTry };
+      }
+      throw new Error("Respons kosong atau tidak valid");
+    } catch (err) {
+      console.warn("[Auto Mode] Qwen Model " + modelToTry + " failed: " + err.message);
+      globalFailedModels.add(modelToTry);
+      modelCooldowns.set(modelToTry, Date.now());
+      lastError = err;
+      await new Promise(function(resolve) { setTimeout(resolve, 200); });
+    }
+  }
+
+  console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
+  var result = await callQwenApiDirect(listToTry[0], question, image);
+  return { text: result, model: listToTry[0] };
 }
 
 // ===== MARKDOWN + MATH RENDERING =====
