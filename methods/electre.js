@@ -153,6 +153,31 @@ function updateStepLabels() {
 }
 
 function goToStep(targetStep) {
+  // 1. Validasi / kumpulkan data dari langkah saat ini SEBELUM melakukan transisi visual
+  if (targetStep === 2) {
+    const na = parseInt(document.getElementById('num-alternatives').value);
+    const nc = parseInt(document.getElementById('num-criteria').value);
+    if (na < 2 || nc < 2) {
+      alert('Jumlah alternatif dan kriteria minimal harus 2.');
+      return;
+    }
+    state.numAlt = na;
+    state.numCrit = nc;
+  }
+
+  if (targetStep === 3) {
+    if (!METHOD.useAHP) {
+      if (!collectCriteriaData()) return;
+    }
+  }
+
+  if (targetStep === 4) {
+    if (!METHOD.useAHP) {
+      if (!collectMatrixData()) return;
+    }
+  }
+
+  // 2. Lakukan transisi visual (modifikasi kelas UI)
   if (targetStep === 1) {
     var ahpBtnRow = document.getElementById('ahp-btn-row');
     if (ahpBtnRow) ahpBtnRow.style.display = 'none';
@@ -161,18 +186,10 @@ function goToStep(targetStep) {
   }
 
   if (targetStep === 2) {
-    const na = parseInt(document.getElementById('num-alternatives').value);
-    const nc = parseInt(document.getElementById('num-criteria').value);
-    if (na < 2 || na > 20 || nc < 2 || nc > 15) {
-      alert('Jumlah alternatif harus 2\u201320 dan kriteria 2\u201315.');
-      return;
-    }
-    state.numAlt = na;
-    state.numCrit = nc;
     updateStepLabels();
     if (METHOD.useAHP) {
       // Only rebuild if step 2 was never calculated
-      var alreadyCalculated = state.ahpPriorities && state.ahpPriorities.length === nc;
+      var alreadyCalculated = state.ahpPriorities && state.ahpPriorities.length === state.numCrit;
       if (!alreadyCalculated) {
         buildAHPStep2();
       } else {
@@ -207,16 +224,7 @@ function goToStep(targetStep) {
         // Dedicated HTML page: step-3 IS the matrix step
         step3.classList.add('active');
       }
-      if (!collectCriteriaData()) return;
       buildMatrixTable();
-    }
-  }
-
-  if (targetStep === 4) {
-    if (METHOD.useAHP) {
-      // AHP step 4 = Data & Hasil
-    } else {
-      if (!collectMatrixData()) return;
     }
   }
 
@@ -255,7 +263,12 @@ function goToStep(targetStep) {
 function adjustNum(id, delta) {
   const el = document.getElementById(id);
   let val = parseInt(el.value) + delta;
-  val = Math.max(parseInt(el.min), Math.min(parseInt(el.max), val));
+  const minVal = parseInt(el.min) || 2;
+  const maxVal = parseInt(el.max);
+  if (!isNaN(maxVal)) {
+    val = Math.min(maxVal, val);
+  }
+  val = Math.max(minVal, val);
   el.value = val;
   updateConfigPreview();
 }
@@ -266,10 +279,28 @@ function updateConfigPreview() {
   const nc = parseInt(document.getElementById('num-criteria').value) || 0;
   const container = document.getElementById('preview-chips');
   let html = '';
-  for (let i = 1; i <= na; i++)
-    html += '<span class="chip chip-alt">A' + i + '</span>';
-  for (let j = 1; j <= nc; j++)
-    html += '<span class="chip chip-crit">C' + j + '</span>';
+  if (na <= 30) {
+    for (let i = 1; i <= na; i++)
+      html += '<span class="chip chip-alt">A' + i + '</span>';
+  } else {
+    for (let i = 1; i <= 15; i++)
+      html += '<span class="chip chip-alt">A' + i + '</span>';
+    html += '<span class="chip chip-alt">...</span>';
+    for (let i = na - 4; i <= na; i++) {
+      if (i > 15) html += '<span class="chip chip-alt">A' + i + '</span>';
+    }
+  }
+  if (nc <= 30) {
+    for (let j = 1; j <= nc; j++)
+      html += '<span class="chip chip-crit">C' + j + '</span>';
+  } else {
+    for (let j = 1; j <= 15; j++)
+      html += '<span class="chip chip-crit">C' + j + '</span>';
+    html += '<span class="chip chip-crit">...</span>';
+    for (let j = nc - 4; j <= nc; j++) {
+      if (j > 15) html += '<span class="chip chip-crit">C' + j + '</span>';
+    }
+  }
   container.innerHTML = html;
 }
 

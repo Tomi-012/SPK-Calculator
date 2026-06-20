@@ -19,7 +19,7 @@ var STORAGE_KEY = 'spk_chat_' + (typeof METHOD_ID !== 'undefined' ? METHOD_ID : 
 
 // ===== UI SETUP =====
 var messageInput = document.getElementById('message-input');
-messageInput.addEventListener('input', function() {
+messageInput.addEventListener('input', function () {
   this.style.height = 'auto';
   this.style.height = Math.min(this.scrollHeight, 120) + 'px';
 });
@@ -37,7 +37,7 @@ function handleImageUpload(event) {
   var file = event.target.files[0];
   if (!file) return;
   var reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = function (e) {
     uploadedImageData = e.target.result;
     document.getElementById('image-preview').src = e.target.result;
     document.getElementById('image-preview-container').style.display = 'flex';
@@ -117,7 +117,7 @@ async function callGLMApi(model, question, image) {
 
   var messages = [
     { role: 'system', content: SYSTEM_PROMPT },
-    ...chatHistory.slice(-6).map(function(h) { return { role: h.role, content: h.content }; }),
+    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
     { role: 'user', content: userContent }
   ];
 
@@ -131,7 +131,7 @@ async function callGLMApi(model, question, image) {
   });
 
   if (!response.ok) {
-    var err = await response.json().catch(function() { return {}; });
+    var err = await response.json().catch(function () { return {}; });
     throw new Error(err.error?.message || 'GLM API error (' + response.status + ')');
   }
 
@@ -149,7 +149,7 @@ async function callQwenApi(model, question, image) {
 
   var messages = [
     { role: 'system', content: SYSTEM_PROMPT },
-    ...chatHistory.slice(-6).map(function(h) { return { role: h.role, content: h.content }; }),
+    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
     { role: 'user', content: userContent }
   ];
 
@@ -168,7 +168,7 @@ async function callQwenApi(model, question, image) {
   });
 
   if (!response.ok) {
-    var err = await response.json().catch(function() { return {}; });
+    var err = await response.json().catch(function () { return {}; });
     throw new Error(err.message || err.error?.message || 'Qwen API error (' + response.status + ')');
   }
 
@@ -187,14 +187,14 @@ function formatResponse(text) {
     var protectedText = text;
 
     // Extract display math ($$...$$) first
-    protectedText = protectedText.replace(/\$\$([\s\S]*?)\$\$/g, function(match, formula) {
+    protectedText = protectedText.replace(/\$\$([\s\S]*?)\$\$/g, function (match, formula) {
       var idx = mathBlocks.length;
       mathBlocks.push({ display: true, formula: formula.trim() });
       return 'MATHPLACEHOLDER' + idx + 'ENDMATH';
     });
 
     // Extract inline math ($...$) — not across newlines
-    protectedText = protectedText.replace(/\$([^\$\n]+?)\$/g, function(match, formula) {
+    protectedText = protectedText.replace(/\$([^\$\n]+?)\$/g, function (match, formula) {
       var idx = mathBlocks.length;
       mathBlocks.push({ display: false, formula: formula.trim() });
       return 'MATHPLACEHOLDER' + idx + 'ENDMATH';
@@ -204,7 +204,7 @@ function formatResponse(text) {
     var html = marked.parse(protectedText);
 
     // Replace math placeholders with KaTeX rendered HTML
-    mathBlocks.forEach(function(block, idx) {
+    mathBlocks.forEach(function (block, idx) {
       var placeholder = 'MATHPLACEHOLDER' + idx + 'ENDMATH';
       var rendered = '';
 
@@ -214,7 +214,7 @@ function formatResponse(text) {
             displayMode: block.display,
             throwOnError: false
           });
-        } catch(e) {
+        } catch (e) {
           rendered = '<code>' + escapeHtml(block.formula) + '</code>';
         }
       } else {
@@ -243,7 +243,7 @@ function saveChatToStorage() {
       messages: chatHistory,
       timestamp: Date.now()
     }));
-  } catch(e) {
+  } catch (e) {
     console.warn('LocalStorage save failed:', e);
   }
 }
@@ -263,14 +263,14 @@ function loadChatFromStorage() {
 
     // Restore messages to UI
     chatHistory = messages;
-    messages.forEach(function(msg) {
+    messages.forEach(function (msg) {
       if (msg.role === 'user') {
         addMessage('user', msg.content, null);
       } else if (msg.role === 'assistant') {
         addMessage('ai', msg.content);
       }
     });
-  } catch(e) {
+  } catch (e) {
     console.warn('LocalStorage load failed:', e);
   }
 }
@@ -293,18 +293,18 @@ function addMessage(type, content, image) {
   if (type === 'user') {
     messageDiv.innerHTML =
       '<div class="message-content">' +
-        (image ? '<img src="' + image + '" class="message-image">' : '') +
-        (content ? '<p>' + escapeHtml(content) + '</p>' : '') +
+      (image ? '<img src="' + image + '" class="message-image">' : '') +
+      (content ? '<p>' + escapeHtml(content) + '</p>' : '') +
       '</div>';
   } else if (content === 'loading') {
     messageDiv.innerHTML =
       '<div class="message-content">' +
-        '<div class="loading-dots"><span></span><span></span><span></span></div>' +
+      '<div class="loading-dots"><span></span><span></span><span></span></div>' +
       '</div>';
   } else {
     messageDiv.innerHTML =
       '<div class="message-content">' +
-        '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
+      '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
       '</div>';
   }
 
@@ -319,8 +319,8 @@ function updateMessage(messageId, content, model) {
 
   messageDiv.innerHTML =
     '<div class="message-content">' +
-      '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
-      (model ? '<span class="model-tag">' + model + '</span>' : '') +
+    '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
+    (model ? '<span class="model-tag">' + model + '</span>' : '') +
     '</div>';
 }
 
@@ -335,7 +335,7 @@ loadChatFromStorage();
 messageInput.focus();
 
 // ===== CUSTOM SELECT DROPDOWN =====
-(function() {
+(function () {
   var nativeSelect = document.getElementById('ai-model-select');
   if (!nativeSelect) return;
 
@@ -419,11 +419,11 @@ messageInput.focus();
   nativeSelect.parentNode.appendChild(customSelect);
 
   // Toggle dropdown on trigger click
-  trigger.addEventListener('click', function(e) {
+  trigger.addEventListener('click', function (e) {
     e.preventDefault();
     e.stopPropagation();
     var isOpen = customSelect.classList.contains('open');
-    
+
     // Close all other custom selects first
     var allSelects = document.querySelectorAll('.custom-select.open');
     for (var k = 0; k < allSelects.length; k++) {
@@ -441,7 +441,7 @@ messageInput.focus();
   });
 
   // Handle option click
-  optionsPanel.addEventListener('click', function(e) {
+  optionsPanel.addEventListener('click', function (e) {
     var target = e.target;
     if (!target.classList.contains('custom-select-option')) return;
 
@@ -466,14 +466,14 @@ messageInput.focus();
   });
 
   // Close on outside click
-  document.addEventListener('click', function(e) {
+  document.addEventListener('click', function (e) {
     if (!customSelect.contains(e.target)) {
       customSelect.classList.remove('open');
     }
   });
 
   // Close on escape key
-  document.addEventListener('keydown', function(e) {
+  document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && customSelect.classList.contains('open')) {
       customSelect.classList.remove('open');
       trigger.focus();
@@ -481,7 +481,7 @@ messageInput.focus();
   });
 
   // Sync when native select changes programmatically
-  nativeSelect.addEventListener('change', function() {
+  nativeSelect.addEventListener('change', function () {
     valueSpan.textContent = nativeSelect.options[nativeSelect.selectedIndex].text;
     var allOptions = optionsPanel.querySelectorAll('.custom-select-option');
     for (var n = 0; n < allOptions.length; n++) {
