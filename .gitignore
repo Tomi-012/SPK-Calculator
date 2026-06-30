@@ -11,6 +11,15 @@ package-lock.json
 # Vercel
 .vercel/
 
+# Environment variables (API keys)
+.env
+
+# Python scripts (utility/maintenance scripts)
+*.py
+
+# Word documents
+*.docx
+
 # OS files
 .DS_Store
 Thumbs.db

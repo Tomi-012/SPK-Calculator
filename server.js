@@ -2,17 +2,21 @@
  * Local Development Server for SPK Calculator
  * 
  * Serves static files for local development.
- * AI features run client-side (direct API calls to GLM/Qwen).
+ * AI API calls are proxied through this server to keep API keys secure.
  * 
  * Run: npm run dev
  * Then open: http://localhost:3000
  */
 
+require('dotenv').config();
 const express = require('express');
 const path = require('path');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+// Parse JSON body for proxy endpoint
+app.use(express.json());
 
 // Serve static files — disable cache for dev (always get latest files)
 app.use(express.static(path.join(__dirname), {
@@ -24,6 +28,61 @@ app.use(express.static(path.join(__dirname), {
     res.setHeader('Expires', '0');
   }
 }));
+
+// ===== AI CHAT PROXY ENDPOINT =====
+const GLM_API_URL = 'https://api.z.ai/api/coding/paas/v4/chat/completions';
+const QWEN_API_BASE = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
+
+app.post('/api/chat', async (req, res) => {
+  try {
+    const { provider, model, messages, max_tokens, temperature } = req.body;
+
+    if (!provider || !model || !messages) {
+      return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
+    }
+
+    let apiUrl, apiKey;
+
+    if (provider === 'glm') {
+      apiUrl = GLM_API_URL;
+      apiKey = process.env.GLM_API_KEY;
+    } else if (provider === 'qwen') {
+      apiUrl = QWEN_API_BASE + '/chat/completions';
+      apiKey = process.env.ALIBABA_API_KEY;
+    } else {
+      return res.status(400).json({ error: 'Unknown provider: ' + provider });
+    }
+
+    if (!apiKey) {
+      return res.status(500).json({ error: 'API key not configured for provider: ' + provider });
+    }
+
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: messages,
+        max_tokens: max_tokens || 4000,
+        temperature: temperature || 0.7
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      return res.status(response.status).json(data);
+    }
+
+    return res.json(data);
+  } catch (error) {
+    console.error('[Proxy Error]', error.message);
+    return res.status(500).json({ error: 'Internal server error: ' + error.message });
+  }
+});
 
 app.listen(PORT, () => {
   console.log('');
@@ -45,7 +104,7 @@ app.listen(PORT, () => {
   console.log('    http://localhost:' + PORT + '/methods/waspas.html');
   console.log('    http://localhost:' + PORT + '/methods/smart.html');
   console.log('');
-  console.log('  AI Chat (hardcoded API keys, direct browser calls):');
+  console.log('  AI Chat (API keys secured in .env, proxied via /api/chat):');
   console.log('    http://localhost:' + PORT + '/methods/saw-ai.html');
   console.log('    http://localhost:' + PORT + '/methods/wp-ai.html');
   console.log('    http://localhost:' + PORT + '/methods/ahp-ai.html');

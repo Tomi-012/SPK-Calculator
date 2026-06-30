@@ -6,11 +6,8 @@
  * - METHOD_ID, METHOD_NAME, METHOD_FULL_NAME, SYSTEM_PROMPT
  */
 
-// ===== HARDCODED API KEYS =====
-var GLM_API_KEY = '1aee3ebc50544f21b7a8447465139ed6.MISUP4FzbcCfbvnK';
-var ALIBABA_API_KEY = 'sk-d603d4a705224a119f915b9bf7267796';
-var GLM_API_URL = 'https://api.z.ai/api/coding/paas/v4/chat/completions';
-var QWEN_API_BASE = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
+// ===== API PROXY (keys secured on server via .env) =====
+var API_PROXY_URL = '/api/chat';
 
 // ===== STATE =====
 var uploadedImageData = null;
@@ -149,18 +146,17 @@ async function callGLMApiDirect(model, question, image) {
     { role: 'user', content: userContent }
   ];
 
-  var response = await fetch(GLM_API_URL, {
+  var response = await fetch(API_PROXY_URL, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + GLM_API_KEY
+      'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ model: model, messages: messages, max_tokens: 4000, temperature: 0.7 })
+    body: JSON.stringify({ provider: 'glm', model: model, messages: messages, max_tokens: 4000, temperature: 0.7 })
   });
 
   if (!response.ok) {
     var err = await response.json().catch(function () { return {}; });
-    throw new Error(err.error?.message || 'GLM API error (' + response.status + ')');
+    throw new Error(err.error?.message || err.error || 'GLM API error (' + response.status + ')');
   }
 
   var data = await response.json();
@@ -236,13 +232,13 @@ async function callQwenApiDirect(model, question, image) {
     { role: 'user', content: userContent }
   ];
 
-  var response = await fetch(QWEN_API_BASE + '/chat/completions', {
+  var response = await fetch(API_PROXY_URL, {
     method: 'POST',
     headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer ' + ALIBABA_API_KEY
+      'Content-Type': 'application/json'
     },
     body: JSON.stringify({
+      provider: 'qwen',
       model: model,
       messages: messages,
       max_tokens: 4000,
@@ -252,7 +248,7 @@ async function callQwenApiDirect(model, question, image) {
 
   if (!response.ok) {
     var err = await response.json().catch(function () { return {}; });
-    throw new Error(err.message || err.error?.message || 'Qwen API error (' + response.status + ')');
+    throw new Error(err.message || err.error?.message || err.error || 'Qwen API error (' + response.status + ')');
   }
 
   var data = await response.json();
