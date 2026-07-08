@@ -41,6 +41,15 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
     }
 
+    if (typeof model !== 'string' || model.length > 64) {
+      return res.status(400).json({ error: 'Invalid model' });
+    }
+
+    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30 ||
+        !messages.every((m) => m && typeof m.role === 'string' && typeof m.content === 'string')) {
+      return res.status(400).json({ error: 'Invalid messages format' });
+    }
+
     let apiUrl, apiKey;
 
     if (provider === 'glm') {
@@ -66,8 +75,8 @@ app.post('/api/chat', async (req, res) => {
       body: JSON.stringify({
         model: model,
         messages: messages,
-        max_tokens: max_tokens || 4000,
-        temperature: temperature || 0.7
+        max_tokens: Math.min(Number(max_tokens) || 4000, 4000),
+        temperature: Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
       })
     });
 

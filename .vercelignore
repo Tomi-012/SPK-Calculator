@@ -1,0 +1,15 @@
+# Not needed in the deployed app
+node_modules
+.git
+.openclaude
+.env
+
+# Dev leftovers & documents (kept locally, never deployed)
+scripts
+docs
+img/AHP
+*.py
+*.docx
+
+# Local dev server (Vercel uses api/chat.js instead)
+server.js

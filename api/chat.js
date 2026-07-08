@@ -1,15 +1,61 @@
 /**
  * Vercel Serverless Function - AI Chat Proxy
  *
- * This file runs as a serverless function on Vercel when POST /api/chat is called.
- * It reads API keys from Vercel's environment variables (set in Dashboard > Settings > Environment Variables).
+ * Runs as a serverless function on Vercel when POST /api/chat is called.
+ * API keys are read from Vercel environment variables
+ * (Dashboard > Settings > Environment Variables).
+ *
+ * Security:
+ * - CORS is restricted to same-origin (the deployed site itself), localhost,
+ *   and any extra origins listed in the ALLOWED_ORIGINS env var
+ *   (comma-separated) — no more wildcard "*".
+ * - Request body is validated and max_tokens is capped so the endpoint
+ *   cannot be abused to drain API credits.
  *
  * For local development, server.js handles this endpoint instead.
  */
 
+const PROVIDERS = {
+  glm: {
+    url: 'https://api.z.ai/api/coding/paas/v4/chat/completions',
+    keyEnv: 'GLM_API_KEY'
+  },
+  qwen: {
+    url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
+    keyEnv: 'ALIBABA_API_KEY'
+  }
+};
+
+const MAX_TOKENS_CAP = 4000;
+const MAX_MESSAGES = 30;
+const MAX_CONTENT_CHARS = 16000; // total across all messages
+
+function resolveAllowedOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return null;
+
+  // Same-origin: the deployed site itself (production + preview deploys)
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  if (host && origin === 'https://' + host) return origin;
+
+  // Local development
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+
+  // Extra origins via env var (comma-separated), e.g. a custom domain
+  const extra = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return extra.includes(origin) ? origin : null;
+}
+
 export default async function handler(req, res) {
-  // CORS headers for all responses
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const allowedOrigin = resolveAllowedOrigin(req);
+
+  if (allowedOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
+    res.setHeader('Vary', 'Origin');
+  }
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
@@ -23,6 +69,11 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   }
 
+  // Reject browser requests from unknown origins
+  if (req.headers.origin && !allowedOrigin) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
+
   try {
     const { provider, model, messages, max_tokens, temperature } = req.body;
 
@@ -30,23 +81,35 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
     }
 
-    let apiUrl, apiKey;
-
-    if (provider === 'glm') {
-      apiUrl = 'https://api.z.ai/api/coding/paas/v4/chat/completions';
-      apiKey = process.env.GLM_API_KEY;
-    } else if (provider === 'qwen') {
-      apiUrl = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions';
-      apiKey = process.env.ALIBABA_API_KEY;
-    } else {
+    const providerConfig = PROVIDERS[provider];
+    if (!providerConfig) {
       return res.status(400).json({ error: 'Unknown provider: ' + provider });
     }
 
+    if (typeof model !== 'string' || model.length > 64) {
+      return res.status(400).json({ error: 'Invalid model' });
+    }
+
+    if (
+      !Array.isArray(messages) ||
+      messages.length === 0 ||
+      messages.length > MAX_MESSAGES ||
+      !messages.every((m) => m && typeof m.role === 'string' && typeof m.content === 'string')
+    ) {
+      return res.status(400).json({ error: 'Invalid messages format' });
+    }
+
+    const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
+    if (totalChars > MAX_CONTENT_CHARS) {
+      return res.status(400).json({ error: 'Messages too long' });
+    }
+
+    const apiKey = process.env[providerConfig.keyEnv];
     if (!apiKey) {
       return res.status(500).json({ error: 'API key not configured for provider: ' + provider });
     }
 
-    const response = await fetch(apiUrl, {
+    const response = await fetch(providerConfig.url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -55,8 +118,8 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         model: model,
         messages: messages,
-        max_tokens: max_tokens || 4000,
-        temperature: temperature || 0.7
+        max_tokens: Math.min(Number(max_tokens) || MAX_TOKENS_CAP, MAX_TOKENS_CAP),
+        temperature: Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
       })
     });
 
