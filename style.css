@@ -257,6 +257,38 @@ body {
   height: 16px;
 }
 
+/* ---- GitHub Button ---- */
+.btn-github {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+.btn-github:hover {
+  color: #fff;
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+  border-color: rgba(139, 92, 246, 0.5);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 16px rgba(139, 92, 246, 0.45);
+}
+.btn-github:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(139, 92, 246, 0.3);
+}
+.btn-github svg {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}
+
 /* ---- App Container ---- */
 .app-container {
   max-width: 900px;
