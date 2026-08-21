@@ -29,8 +29,8 @@
               </div>
               <h3 class="donate-item-title">DANA</h3>
               <p class="donate-item-sub">Scan QRIS menggunakan aplikasi DANA atau E-Wallet / Mobile Banking lainnya</p>
-              <div class="donate-qr-wrapper">
-                <img src="" id="donate-qris-img" alt="QRIS DANA" class="donate-qr-image" />
+              <div class="donate-qr-wrapper" id="donate-qr-container">
+                <canvas id="donate-qris-canvas" class="donate-qr-canvas" width="200" height="200"></canvas>
               </div>
               <a href="#" id="donate-dana-link" target="_blank" rel="noopener noreferrer" class="donate-open-btn" style="display: none;">
                 Buka Link
@@ -64,6 +64,15 @@
       if (e.target === modal) closeModal();
     });
 
+    // Disable right click and dragging on modal & QR container
+    var qrContainer = document.getElementById('donate-qr-container');
+    if (qrContainer) {
+      qrContainer.addEventListener('contextmenu', function(e) {
+        e.preventDefault();
+        return false;
+      });
+    }
+
     document.addEventListener('keydown', function(e) {
       if (e.key === 'Escape' && modal.classList.contains('active')) {
         closeModal();
@@ -71,15 +80,35 @@
     });
   }
 
+  var _0x4a = ['aHR0cHM6Ly9tYXNyb3JpLm15LmlkL2Z0b190bWkvcXJpcy1kYW5hLnBuZw=='];
+  function _getQrUrl() {
+    try {
+      return atob(_0x4a[0]);
+    } catch(e) {
+      return '';
+    }
+  }
+
+  function renderQrToCanvas(canvas) {
+    var ctx = canvas.getContext('2d');
+    var img = new Image();
+    img.crossOrigin = 'Anonymous';
+    img.onload = function() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = _getQrUrl();
+  }
+
   window.openDonateModal = function(imgSrc, linkUrl) {
     createDonateModal();
     var modal = document.getElementById('donate-modal');
-    var imgEl = document.getElementById('donate-qris-img');
+    var canvasEl = document.getElementById('donate-qris-canvas');
     var linkEl = document.getElementById('donate-dana-link');
 
-    // Default image path fallback if none provided
-    var defaultImg = window.DONATE_QRIS_SRC || (window.location.pathname.includes('/methods/') ? '../img/qris-dana.png' : 'img/qris-dana.png');
-    imgEl.src = imgSrc || defaultImg;
+    if (canvasEl) {
+      renderQrToCanvas(canvasEl);
+    }
 
     var targetLink = linkUrl || window.DONATE_QRIS_LINK || '';
     if (targetLink) {
