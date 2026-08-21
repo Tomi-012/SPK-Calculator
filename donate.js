@@ -92,10 +92,19 @@
   function renderQrToCanvas(canvas) {
     var ctx = canvas.getContext('2d');
     var img = new Image();
-    img.crossOrigin = 'Anonymous';
     img.onload = function() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.onerror = function() {
+      // Fallback to local asset if external fails
+      var localImg = new Image();
+      var path = window.location.pathname.includes('/methods/') ? '../img/qris-dana.png' : 'img/qris-dana.png';
+      localImg.onload = function() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(localImg, 0, 0, canvas.width, canvas.height);
+      };
+      localImg.src = path;
     };
     img.src = _getQrUrl();
   }
