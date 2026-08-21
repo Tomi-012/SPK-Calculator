@@ -89,20 +89,28 @@
     }
   }
 
-  function renderQrToCanvas(canvas) {
+  function drawCrisp(canvas, img) {
+    // Set internal canvas resolution to match actual image resolution (HD)
+    canvas.width = img.naturalWidth || 600;
+    canvas.height = img.naturalHeight || 600;
     var ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  }
+
+  function renderQrToCanvas(canvas) {
     var img = new Image();
     img.onload = function() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      drawCrisp(canvas, img);
     };
     img.onerror = function() {
       // Fallback to local asset if external fails
       var localImg = new Image();
       var path = window.location.pathname.includes('/methods/') ? '../img/qris-dana.png' : 'img/qris-dana.png';
       localImg.onload = function() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(localImg, 0, 0, canvas.width, canvas.height);
+        drawCrisp(canvas, localImg);
       };
       localImg.src = path;
     };
