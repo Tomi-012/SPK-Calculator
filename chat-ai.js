@@ -82,9 +82,82 @@ var ROUTER_AUTO_MODELS = [
   "alibaba/kimi-k3"
 ];
 
+// Top fastest models across all providers
+var GLOBAL_AUTO_TEXT_MODELS = [
+  { provider: '9router', model: 'alibaba/qwen-coder-plus' },
+  { provider: '9router', model: 'alibaba/deepseek-v4.1-flash' },
+  { provider: 'qwen', model: 'qwen-flash-character' },
+  { provider: '9router', model: 'openrouter/nvidia/nemotron-3-super-120b-a12b:free' },
+  { provider: 'glm', model: 'glm-4.5-air' },
+  { provider: '9router', model: 'Gacor' },
+  { provider: 'glm', model: 'glm-5.2' },
+  { provider: '9router', model: 'alibaba/kimi-k3' }
+];
+
+var GLOBAL_AUTO_VISION_MODELS = [
+  { provider: 'qwen', model: 'qwen3.5-omni-flash' },
+  { provider: '9router', model: 'ag/gemini-3.5-flash-low' },
+  { provider: '9router', model: 'ag/gemini-3-flash-agent' },
+  { provider: '9router', model: 'alibaba/deepseek-v4.1-flash' },
+  { provider: '9router', model: 'glm/glm-4.6v' },
+  { provider: '9router', model: 'Gacor' },
+  { provider: 'glm', model: 'glm-4.6v' }
+];
+
+// ===== GLOBAL AUTO MODE =====
+
+async function handleGlobalAuto(question, image) {
+  var candidates = image ? GLOBAL_AUTO_VISION_MODELS.slice() : GLOBAL_AUTO_TEXT_MODELS.slice();
+  var now = Date.now();
+  var validCandidates = candidates.filter(function(c) {
+    var key = c.provider + ':' + c.model;
+    if (globalFailedModels.has(key)) {
+      var cooldownStart = modelCooldowns.get(key) || 0;
+      if (now - cooldownStart < 60000) return false;
+      globalFailedModels.delete(key);
+      modelCooldowns.delete(key);
+    }
+    return true;
+  });
+
+  if (validCandidates.length === 0) {
+    validCandidates = candidates.slice();
+  }
+
+  var lastError = null;
+  for (var i = 0; i < validCandidates.length; i++) {
+    var target = validCandidates[i];
+    var targetKey = target.provider + ':' + target.model;
+    console.log("[Global Auto] Trying: " + targetKey);
+    try {
+      var resultText = null;
+      if (target.provider === 'glm') {
+        resultText = await callGLMApiDirect(target.model, question, image);
+      } else if (target.provider === 'qwen') {
+        resultText = await callQwenApiDirect(target.model, question, image);
+      } else if (target.provider === '9router') {
+        resultText = await callRouterApiDirect(target.model, question, image);
+      }
+      if (resultText && resultText.length > 5) {
+        return { text: resultText, model: target.model };
+      }
+      throw new Error("Respons kosong atau tidak valid");
+    } catch (err) {
+      console.warn("[Global Auto] " + targetKey + " failed: " + err.message);
+      globalFailedModels.add(targetKey);
+      modelCooldowns.set(targetKey, Date.now());
+      lastError = err;
+      await new Promise(function(resolve) { setTimeout(resolve, 200); });
+    }
+  }
+
+  throw new Error("Semua model pada Auto gagal: " + (lastError ? lastError.message : "Tidak ada respon"));
+}
+
 // ===== PROVIDER DETECTION =====
 
 function detectProvider(model) {
+  if (model === 'auto' || model === 'all-auto') return 'auto';
   var m = model.toLowerCase();
   if (m.startsWith('glm-') || (m.startsWith('glm') && !m.includes('/'))) return 'glm';
   if (m.startsWith('qwen') && !m.includes('/')) return 'qwen';
@@ -112,17 +185,21 @@ async function sendMessage() {
   var loadingId = addMessage('ai', 'loading');
 
   try {
-    var provider = detectProvider(model);
     var res;
 
-    if (provider === 'glm') {
-      res = await callGLMApi(model, message, image);
-    } else if (provider === 'qwen') {
-      res = await callQwenApi(model, message, image);
-    } else if (provider === '9router') {
-      res = await callRouterApi(model, message, image);
+    if (model === 'auto' || model === 'all-auto') {
+      res = await handleGlobalAuto(message, image);
     } else {
-      throw new Error('Provider tidak dikenali untuk model: ' + model);
+      var provider = detectProvider(model);
+      if (provider === 'glm') {
+        res = await callGLMApi(model, message, image);
+      } else if (provider === 'qwen') {
+        res = await callQwenApi(model, message, image);
+      } else if (provider === '9router') {
+        res = await callRouterApi(model, message, image);
+      } else {
+        throw new Error('Provider tidak dikenali untuk model: ' + model);
+      }
     }
 
     updateMessage(loadingId, res.text, res.model);
