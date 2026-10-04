@@ -24,7 +24,7 @@ body {
   align-items: center;
   gap: 1rem;
   padding: 1rem 1.5rem;
-  background: #0d1526;
+  background: #141820;
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -62,7 +62,7 @@ body {
 .method-badge {
   font-size: 0.75rem;
   color: var(--cyan);
-  background: rgba(34, 211, 238, 0.1);
+  background: rgba(245, 158, 11, 0.1);
   padding: 0.25rem 0.75rem;
   border-radius: 20px;
   margin-top: 0.25rem;
@@ -112,8 +112,8 @@ body {
 .quick-prompt-btn {
   font-size: 0.75rem;
   padding: 0.5rem 1rem;
-  background: rgba(34, 211, 238, 0.1);
-  border: 1px solid rgba(34, 211, 238, 0.3);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
   color: var(--cyan);
   border-radius: 20px;
   cursor: pointer;
@@ -121,7 +121,7 @@ body {
 }
 
 .quick-prompt-btn:hover {
-  background: rgba(34, 211, 238, 0.2);
+  background: rgba(245, 158, 11, 0.2);
   border-color: var(--cyan);
 }
 
@@ -149,7 +149,7 @@ body {
 }
 
 .user-message .message-content {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(34, 211, 238, 0.2));
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(245, 158, 11, 0.2));
   border-color: rgba(168, 85, 247, 0.3);
 }
 
@@ -219,7 +219,7 @@ body {
 /* Input Area */
 .chat-input-area {
   padding: 1rem 1.5rem;
-  background: #0d1526;
+  background: #141820;
   border-top: 1px solid var(--border);
   position: sticky;
   bottom: 0;
@@ -242,7 +242,7 @@ body {
   font-size: 0.82rem;
   font-weight: 500;
   padding: 0.45rem 2.2rem 0.45rem 0.85rem;
-  background: rgba(255,255,255,0.04);
+  background: #0e1117;
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--cyan);
@@ -258,26 +258,26 @@ body {
 }
 
 .model-select:hover {
-  background-color: rgba(34, 211, 238, 0.08);
-  border-color: rgba(34, 211, 238, 0.4);
+  background-color: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.4);
 }
 
 .model-select:focus {
   outline: none;
   border-color: var(--cyan);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.15);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
 }
 
 .model-select optgroup {
   font-weight: 700;
   color: var(--text);
-  background: #1a1a2e;
+  background: #0e1117;
 }
 
 .model-select option {
   font-weight: 400;
   color: var(--text);
-  background: #1a1a2e;
+  background: #0e1117;
   padding: 0.4rem;
 }
 
@@ -317,14 +317,14 @@ body {
 }
 
 .custom-select-trigger:hover {
-  background-color: rgba(34, 211, 238, 0.08);
-  border-color: rgba(34, 211, 238, 0.4);
+  background-color: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.4);
 }
 
 .custom-select-trigger:focus {
   outline: none;
   border-color: var(--cyan);
-  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.15);
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15);
 }
 
 .custom-select-value {
@@ -351,7 +351,7 @@ body {
   left: 0;
   right: 0;
   min-width: 100%;
-  background: #1a1a2e;
+  background: #0e1117;
   border: 1px solid var(--border);
   border-radius: 8px;
   max-height: 0;
@@ -395,12 +395,12 @@ body {
 }
 
 .custom-select-option:hover {
-  background: rgba(34, 211, 238, 0.1);
+  background: rgba(245, 158, 11, 0.1);
   color: var(--cyan);
 }
 
 .custom-select-option.selected {
-  background: rgba(34, 211, 238, 0.15);
+  background: rgba(245, 158, 11, 0.15);
   color: var(--cyan);
 }
 
@@ -420,12 +420,12 @@ body {
 }
 
 .custom-select-options::-webkit-scrollbar-thumb {
-  background: rgba(34, 211, 238, 0.3);
+  background: rgba(245, 158, 11, 0.3);
   border-radius: 3px;
 }
 
 .custom-select-options::-webkit-scrollbar-thumb:hover {
-  background: rgba(34, 211, 238, 0.5);
+  background: rgba(245, 158, 11, 0.5);
 }
 
 .image-preview-container {
@@ -489,7 +489,7 @@ body {
 }
 
 .image-upload-btn:hover {
-  background: rgba(34, 211, 238, 0.1);
+  background: rgba(245, 158, 11, 0.1);
   border-color: var(--cyan);
   color: var(--cyan);
 }
@@ -534,7 +534,7 @@ body {
 
 .send-btn:hover {
   transform: scale(1.05);
-  box-shadow: 0 4px 20px rgba(34, 211, 238, 0.3);
+  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.3);
 }
 
 .send-btn:disabled {
@@ -645,7 +645,7 @@ body {
 }
 
 .markdown-body thead th {
-  background: rgba(34, 211, 238, 0.1);
+  background: rgba(245, 158, 11, 0.1);
   color: var(--cyan);
   font-weight: 600;
   padding: 0.5rem 0.75rem;
@@ -667,7 +667,7 @@ body {
 }
 
 .markdown-body tbody tr:hover {
-  background: rgba(34, 211, 238, 0.05);
+  background: rgba(245, 158, 11, 0.05);
 }
 
 /* Blockquotes */
@@ -675,7 +675,7 @@ body {
   border-left: 3px solid var(--cyan);
   padding: 0.5rem 0.75rem;
   margin: 0.75rem 0;
-  background: rgba(34, 211, 238, 0.05);
+  background: rgba(245, 158, 11, 0.05);
   border-radius: 0 6px 6px 0;
   color: var(--text-muted);
 }
