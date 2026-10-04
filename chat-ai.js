@@ -30,9 +30,8 @@ function handleKeyDown(event) {
   }
 }
 
-function handleImageUpload(event) {
-  var file = event.target.files[0];
-  if (!file) return;
+function processImageFile(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) return;
   var reader = new FileReader();
   reader.onload = function (e) {
     uploadedImageData = e.target.result;
@@ -41,6 +40,51 @@ function handleImageUpload(event) {
   };
   reader.readAsDataURL(file);
 }
+
+function handleImageUpload(event) {
+  var file = event.target.files && event.target.files[0];
+  if (!file) return;
+  processImageFile(file);
+}
+
+// Support pasting images from clipboard (Ctrl+V / Cmd+V / Screenshot)
+document.addEventListener('paste', function (event) {
+  var clipboardData = event.clipboardData || window.clipboardData;
+  if (!clipboardData || !clipboardData.items) return;
+
+  var items = clipboardData.items;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].type && items[i].type.indexOf('image') !== -1) {
+      var file = items[i].getAsFile();
+      if (file) {
+        event.preventDefault();
+        processImageFile(file);
+        break;
+      }
+    }
+  }
+});
+
+// Support drag and drop image into chat
+['dragenter', 'dragover'].forEach(function (eventName) {
+  document.addEventListener(eventName, function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  });
+});
+
+document.addEventListener('drop', function (e) {
+  e.preventDefault();
+  e.stopPropagation();
+  var dt = e.dataTransfer;
+  if (!dt || !dt.files || dt.files.length === 0) return;
+  for (var i = 0; i < dt.files.length; i++) {
+    if (dt.files[i].type && dt.files[i].type.startsWith('image/')) {
+      processImageFile(dt.files[i]);
+      break;
+    }
+  }
+});
 
 function removeImage() {
   uploadedImageData = null;
