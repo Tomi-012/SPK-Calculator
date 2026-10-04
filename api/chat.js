@@ -23,6 +23,10 @@ const PROVIDERS = {
   qwen: {
     url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
     keyEnv: 'ALIBABA_API_KEY'
+  },
+  '9router': {
+    url: 'https://9router.masrori.my.id/v1/chat/completions',
+    keyEnv: 'ROUTER_API_KEY'
   }
 };
 
@@ -118,6 +122,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({
         model: model,
         messages: messages,
+        stream: false,
         max_tokens: Math.min(Number(max_tokens) || MAX_TOKENS_CAP, MAX_TOKENS_CAP),
         temperature: Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
       })

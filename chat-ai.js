@@ -64,22 +64,32 @@ var GLM_AUTO_MODELS = [
 ];
 
 var QWEN_AUTO_MODELS = [
-  "qwen3.6-plus-2026-04-02",
-  "qwen3.6-flash-2026-04-16",
-  "qwen3.5-plus",
-  "qwen3.5-flash",
-  "qwen3.6-max-preview",
-  "qwen3.6-27b",
-  "qwen3.6-35b-a3b"
+  "qwen3.5-omni-flash",
+  "qwen3.5-omni-plus",
+  "qwen3.8-omni-flash",
+  "qwen-flash-character",
+  "qwen-plus-character"
+];
+
+var ROUTER_AUTO_MODELS = [
+  "alibaba/deepseek-v4.1-flash",
+  "alibaba/qwen-coder-plus",
+  "ag/gemini-3.5-flash-low",
+  "ag/gemini-3-flash-agent",
+  "alibaba/qwen3.8-flash",
+  "Gacor",
+  "kr/claude-haiku-4.5",
+  "alibaba/kimi-k3"
 ];
 
 // ===== PROVIDER DETECTION =====
 
 function detectProvider(model) {
   var m = model.toLowerCase();
-  if (m.startsWith('glm-') || m.includes('glm')) return 'glm';
-  if (m.startsWith('qwen') || m.includes('qwen')) return 'qwen';
-  return null;
+  if (m.startsWith('glm-') || (m.startsWith('glm') && !m.includes('/'))) return 'glm';
+  if (m.startsWith('qwen') && !m.includes('/')) return 'qwen';
+  if (m === 'router-auto') return '9router';
+  return '9router';
 }
 
 // ===== SEND MESSAGE =====
@@ -109,6 +119,8 @@ async function sendMessage() {
       res = await callGLMApi(model, message, image);
     } else if (provider === 'qwen') {
       res = await callQwenApi(model, message, image);
+    } else if (provider === '9router') {
+      res = await callRouterApi(model, message, image);
     } else {
       throw new Error('Provider tidak dikenali untuk model: ' + model);
     }
@@ -156,6 +168,9 @@ async function callGLMApiDirect(model, question, image) {
 
   if (!response.ok) {
     var err = await response.json().catch(function () { return {}; });
+    if (response.status === 404) {
+      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+    }
     throw new Error(err.error?.message || err.error || 'GLM API error (' + response.status + ')');
   }
 
@@ -248,6 +263,9 @@ async function callQwenApiDirect(model, question, image) {
 
   if (!response.ok) {
     var err = await response.json().catch(function () { return {}; });
+    if (response.status === 404) {
+      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+    }
     throw new Error(err.message || err.error?.message || err.error || 'Qwen API error (' + response.status + ')');
   }
 
@@ -293,6 +311,99 @@ async function handleAutoModeQwen(question, image) {
 
   console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
   var result = await callQwenApiDirect(listToTry[0], question, image);
+  return { text: result, model: listToTry[0] };
+}
+
+// ===== 9ROUTER API =====
+
+async function callRouterApi(model, question, image) {
+  if (model === 'router-auto') {
+    return await handleAutoModeRouter(question, image);
+  }
+  var text = await callRouterApiDirect(model, question, image);
+  return { text: text, model: model };
+}
+
+async function callRouterApiDirect(model, question, image) {
+  var userContent = image ? [
+    { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
+    { type: 'image_url', image_url: { url: image } }
+  ] : question;
+
+  var messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
+    { role: 'user', content: userContent }
+  ];
+
+  var response = await fetch(API_PROXY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      provider: '9router',
+      model: model,
+      messages: messages,
+      max_tokens: 4000,
+      temperature: 0.7
+    })
+  });
+
+  if (!response.ok) {
+    var err = await response.json().catch(function () { return {}; });
+    if (response.status === 404) {
+      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+    }
+    throw new Error(err.message || err.error?.message || err.error || '9Router API error (' + response.status + ')');
+  }
+
+  var data = await response.json();
+  return data.choices?.[0]?.message?.content || 'Tidak ada respons dari 9Router';
+}
+
+async function handleAutoModeRouter(question, image) {
+  var listToTry = ROUTER_AUTO_MODELS.slice();
+  if (image) {
+    listToTry = ["ag/gemini-3.5-flash-low", "alibaba/deepseek-v4.1-flash", "Gacor", "glm/glm-4.6v", "ag/gemini-3-flash-agent"];
+  }
+
+  var now = Date.now();
+  var validModels = listToTry.filter(function(m) {
+    if (globalFailedModels.has(m)) {
+      var cooldownStart = modelCooldowns.get(m) || 0;
+      if (now - cooldownStart < 60000) return false;
+      globalFailedModels.delete(m);
+      modelCooldowns.delete(m);
+    }
+    return true;
+  });
+
+  if (validModels.length === 0) {
+    validModels = listToTry.slice();
+  }
+
+  var lastError = null;
+  for (var i = 0; i < validModels.length; i++) {
+    var modelToTry = validModels[i];
+    console.log("[Auto Mode] Trying 9Router model: " + modelToTry);
+    try {
+      var result = await callRouterApiDirect(modelToTry, question, image);
+      if (result && result.length > 5) {
+        return { text: result, model: modelToTry };
+      }
+      throw new Error("Respons kosong atau tidak valid");
+    } catch (err) {
+      console.warn("[Auto Mode] 9Router Model " + modelToTry + " failed: " + err.message);
+      globalFailedModels.add(modelToTry);
+      modelCooldowns.set(modelToTry, Date.now());
+      lastError = err;
+      await new Promise(function(resolve) { setTimeout(resolve, 200); });
+    }
+  }
+
+  console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
+  var result = await callRouterApiDirect(listToTry[0], question, image);
   return { text: result, model: listToTry[0] };
 }
 

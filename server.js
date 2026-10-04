@@ -32,6 +32,7 @@ app.use(express.static(path.join(__dirname), {
 // ===== AI CHAT PROXY ENDPOINT =====
 const GLM_API_URL = 'https://api.z.ai/api/coding/paas/v4/chat/completions';
 const QWEN_API_BASE = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
+const ROUTER_API_BASE = 'https://9router.masrori.my.id/v1';
 
 app.post('/api/chat', async (req, res) => {
   try {
@@ -41,12 +42,12 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
     }
 
-    if (typeof model !== 'string' || model.length > 64) {
+    if (typeof model !== 'string' || model.length > 128) {
       return res.status(400).json({ error: 'Invalid model' });
     }
 
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30 ||
-        !messages.every((m) => m && typeof m.role === 'string' && typeof m.content === 'string')) {
+        !messages.every((m) => m && typeof m.role === 'string')) {
       return res.status(400).json({ error: 'Invalid messages format' });
     }
 
@@ -58,6 +59,9 @@ app.post('/api/chat', async (req, res) => {
     } else if (provider === 'qwen') {
       apiUrl = QWEN_API_BASE + '/chat/completions';
       apiKey = process.env.ALIBABA_API_KEY;
+    } else if (provider === '9router') {
+      apiUrl = ROUTER_API_BASE + '/chat/completions';
+      apiKey = process.env.ROUTER_API_KEY;
     } else {
       return res.status(400).json({ error: 'Unknown provider: ' + provider });
     }
@@ -75,6 +79,7 @@ app.post('/api/chat', async (req, res) => {
       body: JSON.stringify({
         model: model,
         messages: messages,
+        stream: false,
         max_tokens: Math.min(Number(max_tokens) || 4000, 4000),
         temperature: Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
       })
