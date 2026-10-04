@@ -90,7 +90,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Unknown provider: ' + provider });
     }
 
-    if (typeof model !== 'string' || model.length > 64) {
+    if (typeof model !== 'string' || model.length > 128) {
       return res.status(400).json({ error: 'Invalid model' });
     }
 
@@ -98,13 +98,20 @@ export default async function handler(req, res) {
       !Array.isArray(messages) ||
       messages.length === 0 ||
       messages.length > MAX_MESSAGES ||
-      !messages.every((m) => m && typeof m.role === 'string' && typeof m.content === 'string')
+      !messages.every((m) => m && typeof m.role === 'string' && (typeof m.content === 'string' || Array.isArray(m.content)))
     ) {
       return res.status(400).json({ error: 'Invalid messages format' });
     }
 
-    const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
-    if (totalChars > MAX_CONTENT_CHARS) {
+    const totalTextChars = messages.reduce((sum, m) => {
+      if (typeof m.content === 'string') return sum + m.content.length;
+      if (Array.isArray(m.content)) {
+        return sum + m.content.reduce((s, part) => s + (part && typeof part.text === 'string' ? part.text.length : 0), 0);
+      }
+      return sum;
+    }, 0);
+
+    if (totalTextChars > MAX_CONTENT_CHARS) {
       return res.status(400).json({ error: 'Messages too long' });
     }
 

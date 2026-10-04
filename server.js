@@ -15,8 +15,9 @@ const path = require('path');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Parse JSON body for proxy endpoint
-app.use(express.json());
+// Parse JSON body for proxy endpoint (support base64 images up to 25MB)
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ limit: '25mb', extended: true }));
 
 // Serve static files — disable cache for dev (always get latest files)
 app.use(express.static(path.join(__dirname), {
@@ -47,7 +48,7 @@ app.post('/api/chat', async (req, res) => {
     }
 
     if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30 ||
-        !messages.every((m) => m && typeof m.role === 'string')) {
+        !messages.every((m) => m && typeof m.role === 'string' && (typeof m.content === 'string' || Array.isArray(m.content)))) {
       return res.status(400).json({ error: 'Invalid messages format' });
     }
 

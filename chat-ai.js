@@ -139,12 +139,11 @@ var GLOBAL_AUTO_TEXT_MODELS = [
 ];
 
 var GLOBAL_AUTO_VISION_MODELS = [
-  { provider: 'qwen', model: 'qwen3.5-omni-flash' },
-  { provider: '9router', model: 'ag/gemini-3.5-flash-low' },
-  { provider: '9router', model: 'ag/gemini-3-flash-agent' },
-  { provider: '9router', model: 'alibaba/deepseek-v4.1-flash' },
+  { provider: '9router', model: 'claude-GL.M' },
   { provider: '9router', model: 'glm/glm-4.6v' },
-  { provider: '9router', model: 'Gacor' },
+  { provider: '9router', model: 'gemini/gemini-3.6-flash' },
+  { provider: '9router', model: 'alibaba/deepseek-v4.1-flash' },
+  { provider: '9router', model: 'glm/glm-5.3-flash' },
   { provider: 'glm', model: 'glm-4.6v' }
 ];
 
