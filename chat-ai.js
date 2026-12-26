@@ -1,26 +1,32 @@
 /**
- * SPK Calculator - AI Chat Core Logic
+ * SPK Calculator - Hardened AI Chat Core Logic
  * Shared across all method AI chat pages
  *
- * Zero hardcoded AI providers or models:
- * - Active providers and suitable chat/vision models are discovered dynamically
- *   from `/api/models`, persisted in localStorage for instant subsequent loads,
- *   and refreshed automatically when stale or on manual refresh.
+ * Architecture & Security:
+ * - Zero hardcoded AI providers or models: active providers & verified chat/vision
+ *   models are discovered live via `/api/models` and persisted in localStorage.
+ * - System prompts are enforced exclusively on the server (api/_prompts.js);
+ *   the client only sends `method` + sanitized user/assistant messages.
+ * - Strict DOM allowlist sanitizer protects against Markdown/HTML XSS attacks
+ *   (including indirect prompt injection payloads), with KaTeX `trust: false`.
+ * - Smart Auto automatically selects verified Vision models when an image is sent.
  *
- * Each HTML page must define BEFORE including this file:
- * - METHOD_ID, METHOD_NAME, METHOD_FULL_NAME, SYSTEM_PROMPT
+ * Each HTML page defines BEFORE including this file:
+ * - METHOD_ID, METHOD_NAME, METHOD_FULL_NAME
  */
 
-// ===== API ENDPOINTS (keys & providers configured on server via .env) =====
+// ===== API ENDPOINTS (keys, providers, & system prompts secured on server) =====
 var API_PROXY_URL = '/api/chat';
 var MODELS_API_URL = '/api/models';
 
 // ===== STORAGE KEYS =====
 var STORAGE_KEY = 'spk_chat_' + (typeof METHOD_ID !== 'undefined' ? METHOD_ID : 'default');
-var MODELS_CACHE_KEY = 'spk_ai_models_catalog_v1';
+var MODELS_CACHE_KEY = 'spk_ai_models_catalog_v2';
 var SELECTED_MODEL_KEY = 'spk_ai_selected_model_v1';
 var LAST_WORKING_MODEL_KEY = 'spk_ai_last_working_model_v1';
 var CLIENT_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour client-side freshness window
+var MAX_IMAGE_FILE_BYTES = 5 * 1024 * 1024; // 5MB raw file limit
+var SAFE_IMAGE_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/;
 
 // ===== STATE =====
 var uploadedImageData = null;
@@ -48,11 +54,23 @@ function handleKeyDown(event) {
 }
 
 function processImageFile(file) {
-  if (!file || !file.type || !file.type.startsWith('image/')) return;
+  if (!file || !file.type || !/^image\/(png|jpeg|jpg|webp|gif)$/i.test(file.type)) {
+    alert('Format gambar tidak didukung. Gunakan PNG, JPG, WEBP, atau GIF.');
+    return;
+  }
+  if (file.size > MAX_IMAGE_FILE_BYTES) {
+    alert('Ukuran gambar maksimal 5MB.');
+    return;
+  }
   var reader = new FileReader();
   reader.onload = function (e) {
-    uploadedImageData = e.target.result;
-    document.getElementById('image-preview').src = e.target.result;
+    var result = e.target.result;
+    if (typeof result !== 'string' || !SAFE_IMAGE_DATA_URL_RE.test(result)) {
+      alert('File gambar tidak valid.');
+      return;
+    }
+    uploadedImageData = result;
+    document.getElementById('image-preview').src = result;
     document.getElementById('image-preview-container').style.display = 'flex';
   };
   reader.readAsDataURL(file);
@@ -226,7 +244,6 @@ function populateModelSelector(catalog) {
     nativeSelect.appendChild(optgroup);
   }
 
-  // Restore saved/previous selection if still available; otherwise default to global auto
   var savedTarget = getSavedSelectedModel();
   var candidateValue = previousValue && previousValue !== 'auto' ? previousValue : savedTarget;
   var hasCandidate = false;
@@ -274,7 +291,6 @@ async function fetchModelsFromServer(forceRefresh) {
 function initModelsCatalog(forceRefresh) {
   var cached = !forceRefresh ? readCachedCatalog() : null;
 
-  // Render cached catalog immediately so UI is ready with zero wait
   if (cached && getHealthyProviders(cached).length > 0) {
     modelsCatalog = cached;
     populateModelSelector(cached);
@@ -309,7 +325,7 @@ function initModelsCatalog(forceRefresh) {
   return modelsReadyPromise;
 }
 
-// ===== SELECTION PARSING & DYNAMIC AUTO CANDIDATES =====
+// ===== SELECTION PARSING & SMART AUTO (TEXT + VISION) =====
 
 function parseModelSelection(value) {
   if (!value || value === 'auto' || value === 'all-auto') {
@@ -326,7 +342,6 @@ function parseModelSelection(value) {
       model: value.slice(sepIdx + 2)
     };
   }
-  // Legacy fallback if any old value existed
   return { mode: 'global-auto', provider: null, model: null };
 }
 
@@ -341,7 +356,6 @@ function getAutoCandidates(providerFilter, hasImage) {
       : (modelsCatalog.auto && modelsCatalog.auto.text) || [];
     candidates = autoList.slice();
 
-    // Fallback: build directly from providers if catalog.auto is empty
     if (candidates.length === 0) {
       var healthy = getHealthyProviders(modelsCatalog);
       for (var i = 0; i < healthy.length; i++) {
@@ -366,16 +380,24 @@ function getAutoCandidates(providerFilter, hasImage) {
       var list = targetProvider.models.slice();
       if (hasImage) {
         var visionOnly = list.filter(function (m) { return m.vision; });
-        var nonVision = list.filter(function (m) { return !m.vision; });
-        list = visionOnly.concat(nonVision);
+        if (visionOnly.length > 0) {
+          candidates = visionOnly.slice(0, 12).map(function (m) {
+            return { provider: targetProvider.id, model: m.id, vision: true };
+          });
+        } else {
+          // Selected provider has no vision models; smartly fall back to global verified vision models
+          var globalVision = (modelsCatalog.auto && modelsCatalog.auto.vision) || [];
+          candidates = globalVision.slice();
+        }
+      } else {
+        candidates = list.slice(0, 14).map(function (m) {
+          return { provider: targetProvider.id, model: m.id, vision: m.vision };
+        });
       }
-      candidates = list.slice(0, 14).map(function (m) {
-        return { provider: targetProvider.id, model: m.id, vision: m.vision };
-      });
     }
   }
 
-  // Prioritize last known working model (if still in candidates) for instant success
+  // Prioritize last known working model for this mode (text or vision)
   var modeKey = (providerFilter || 'global') + ':' + (hasImage ? 'vision' : 'text');
   var lastWorking = getLastWorkingModel(modeKey);
   if (lastWorking && candidates.length > 1) {
@@ -395,7 +417,7 @@ function getAutoCandidates(providerFilter, hasImage) {
   return candidates;
 }
 
-// ===== UNIFIED API CALLER (WORKS WITH ANY CONFIGURED PROVIDER) =====
+// ===== UNIFIED HARDENED API CALLER =====
 
 async function callProviderApi(providerId, modelId, question, image) {
   var userContent = image ? [
@@ -403,11 +425,12 @@ async function callProviderApi(providerId, modelId, question, image) {
     { type: 'image_url', image_url: { url: image } }
   ] : question;
 
-  var messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
-    { role: 'user', content: userContent }
-  ];
+  // Client ONLY sends user/assistant history; server enforces hardened SYSTEM_PROMPT for METHOD_ID
+  var messages = chatHistory
+    .slice(-6)
+    .filter(function (h) { return h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string'; })
+    .map(function (h) { return { role: h.role, content: h.content }; });
+  messages.push({ role: 'user', content: userContent });
 
   var response = await fetch(API_PROXY_URL, {
     method: 'POST',
@@ -417,6 +440,7 @@ async function callProviderApi(providerId, modelId, question, image) {
     body: JSON.stringify({
       provider: providerId,
       model: modelId,
+      method: typeof METHOD_ID !== 'undefined' ? METHOD_ID : 'saw',
       messages: messages,
       max_tokens: 4000,
       temperature: 0.7
@@ -426,9 +450,23 @@ async function callProviderApi(providerId, modelId, question, image) {
   if (!response.ok) {
     var err = await response.json().catch(function () { return {}; });
     if (response.status === 404) {
-      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+      var notFoundErr = new Error(err.error || 'Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+      if (!err.error) notFoundErr.nonRetryable = true;
+      throw notFoundErr;
     }
-    throw new Error(err.message || err.error?.message || err.error || providerId + ' API error (' + response.status + ')');
+    var msg = err.error || err.message || (providerId + ' API error (' + response.status + ')');
+    var apiErr = new Error(msg);
+    // Stop Auto retries immediately if blocked by security shield, bad input, or client rate limit
+    if (response.status === 400 && /sistem keamanan|tidak valid|terlalu panjang|tidak diizinkan|format gambar/i.test(msg)) {
+      apiErr.nonRetryable = true;
+    }
+    if (response.status === 403) {
+      apiErr.nonRetryable = true;
+    }
+    if (response.status === 429 && /terlalu banyak permintaan|batas permintaan per jam/i.test(msg)) {
+      apiErr.nonRetryable = true;
+    }
+    throw apiErr;
   }
 
   var data = await response.json();
@@ -463,7 +501,7 @@ async function handleAutoMode(providerFilter, question, image) {
   for (var i = 0; i < validCandidates.length; i++) {
     var target = validCandidates[i];
     var targetKey = target.provider + '::' + target.model;
-    console.log('[Auto] Trying: ' + targetKey);
+    console.log('[Auto' + (image ? ' Vision' : '') + '] Trying: ' + targetKey);
     try {
       var resultText = await callProviderApi(target.provider, target.model, question, image);
       if (resultText && resultText.trim().length > 5) {
@@ -472,6 +510,9 @@ async function handleAutoMode(providerFilter, question, image) {
       }
       throw new Error('Respons kosong atau tidak valid');
     } catch (err) {
+      if (err && err.nonRetryable) {
+        throw err;
+      }
       console.warn('[Auto] ' + targetKey + ' failed: ' + err.message);
       globalFailedModels.add(targetKey);
       modelCooldowns.set(targetKey, Date.now());
@@ -490,7 +531,6 @@ async function sendMessage() {
   var image = uploadedImageData;
   if (!message && !image) return;
 
-  // Hide welcome message on first chat
   var welcome = document.querySelector('.welcome-message');
   if (welcome) welcome.style.display = 'none';
 
@@ -502,7 +542,6 @@ async function sendMessage() {
   var loadingId = addMessage('ai', 'loading');
 
   try {
-    // Ensure catalog is loaded before dispatching if still initializing
     if (!modelsCatalog && modelsReadyPromise) {
       await modelsReadyPromise;
     }
@@ -530,19 +569,95 @@ async function sendMessage() {
 
   } catch (error) {
     console.error('AI Chat Error:', error);
-    updateMessage(loadingId, 'Error: ' + error.message);
+    updateMessage(loadingId, error.message || 'Terjadi kesalahan saat memproses pesan.');
   }
 }
 
-// ===== MARKDOWN + MATH RENDERING =====
+// ===== STRICT ALLOWLIST HTML SANITIZER (XSS DEFENSE) =====
+
+var ALLOWED_HTML_TAGS = {
+  P: true, BR: true, STRONG: true, B: true, EM: true, I: true, U: true,
+  S: true, DEL: true, CODE: true, PRE: true,
+  H1: true, H2: true, H3: true, H4: true, H5: true, H6: true,
+  UL: true, OL: true, LI: true, BLOCKQUOTE: true, HR: true,
+  TABLE: true, THEAD: true, TBODY: true, TR: true, TH: true, TD: true,
+  A: true, SPAN: true, DIV: true, SUP: true, SUB: true
+};
+
+function sanitizeMarkdownHtml(unsafeHtml) {
+  var parser = new DOMParser();
+  var doc = parser.parseFromString(unsafeHtml, 'text/html');
+
+  function cleanNode(node) {
+    if (node.nodeType === 3) {
+      return document.createTextNode(node.nodeValue || '');
+    }
+    if (node.nodeType !== 1) {
+      return document.createTextNode('');
+    }
+
+    var tag = node.tagName.toUpperCase();
+    // Completely drop dangerous elements AND their inner content
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'IFRAME' || tag === 'OBJECT' ||
+        tag === 'EMBED' || tag === 'SVG' || tag === 'MATH' || tag === 'TEMPLATE' ||
+        tag === 'FORM' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' ||
+        tag === 'IMG' || tag === 'VIDEO' || tag === 'AUDIO' || tag === 'LINK' || tag === 'META') {
+      return document.createTextNode('');
+    }
+
+    if (!ALLOWED_HTML_TAGS[tag]) {
+      var frag = document.createDocumentFragment();
+      for (var c = 0; c < node.childNodes.length; c++) {
+        frag.appendChild(cleanNode(node.childNodes[c]));
+      }
+      return frag;
+    }
+
+    var safeEl = document.createElement(tag.toLowerCase());
+
+    // Copy only safe allowlisted attributes
+    if (tag === 'A') {
+      var href = (node.getAttribute('href') || '').trim();
+      if (/^https?:\/\//i.test(href)) {
+        safeEl.setAttribute('href', href);
+        safeEl.setAttribute('target', '_blank');
+        safeEl.setAttribute('rel', 'noopener noreferrer');
+      }
+    } else if (tag === 'TH' || tag === 'TD') {
+      var align = (node.getAttribute('align') || '').toLowerCase();
+      if (align === 'left' || align === 'center' || align === 'right') {
+        safeEl.setAttribute('align', align);
+      }
+      var colspan = node.getAttribute('colspan');
+      if (colspan && /^\d{1,2}$/.test(colspan)) safeEl.setAttribute('colspan', colspan);
+      var rowspan = node.getAttribute('rowspan');
+      if (rowspan && /^\d{1,2}$/.test(rowspan)) safeEl.setAttribute('rowspan', rowspan);
+    }
+
+    for (var i = 0; i < node.childNodes.length; i++) {
+      safeEl.appendChild(cleanNode(node.childNodes[i]));
+    }
+    return safeEl;
+  }
+
+  var container = document.createElement('div');
+  var children = doc.body.childNodes;
+  for (var k = 0; k < children.length; k++) {
+    container.appendChild(cleanNode(children[k]));
+  }
+  return container.innerHTML;
+}
+
+// ===== MARKDOWN + SAFE MATH RENDERING =====
 
 function formatResponse(text) {
+  var safeInput = typeof text === 'string' ? text : '';
+
   if (typeof marked !== 'undefined') {
     marked.setOptions({ breaks: true, gfm: true });
 
-    // Protect math expressions from markdown parsing
     var mathBlocks = [];
-    var protectedText = text;
+    var protectedText = safeInput;
 
     // Extract display math ($$...$$) first
     protectedText = protectedText.replace(/\$\$([\s\S]*?)\$\$/g, function (match, formula) {
@@ -558,10 +673,10 @@ function formatResponse(text) {
       return 'MATHPLACEHOLDER' + idx + 'ENDMATH';
     });
 
-    // Parse markdown
-    var html = marked.parse(protectedText);
+    // Parse markdown, then strictly sanitize HTML BEFORE injecting trusted KaTeX markup
+    var rawHtml = marked.parse(protectedText);
+    var html = sanitizeMarkdownHtml(rawHtml);
 
-    // Replace math placeholders with KaTeX rendered HTML
     mathBlocks.forEach(function (block, idx) {
       var placeholder = 'MATHPLACEHOLDER' + idx + 'ENDMATH';
       var rendered = '';
@@ -570,7 +685,9 @@ function formatResponse(text) {
         try {
           rendered = katex.renderToString(block.formula, {
             displayMode: block.display,
-            throwOnError: false
+            throwOnError: false,
+            trust: false,
+            maxExpand: 200
           });
         } catch (e) {
           rendered = '<code>' + escapeHtml(block.formula) + '</code>';
@@ -585,8 +702,8 @@ function formatResponse(text) {
     return html;
   }
 
-  // Fallback without marked
-  return text
+  // Fallback without marked (always escape HTML first)
+  return escapeHtml(safeInput)
     .replace(/\n/g, '<br>')
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.*?)\*/g, '<em>$1</em>')
@@ -615,13 +732,13 @@ function loadChatFromStorage() {
     var messages = data.messages || [];
     if (messages.length === 0) return;
 
-    // Hide welcome message when restoring
     var welcome = document.querySelector('.welcome-message');
     if (welcome) welcome.style.display = 'none';
 
-    // Restore messages to UI
-    chatHistory = messages;
-    messages.forEach(function (msg) {
+    chatHistory = messages.filter(function (m) {
+      return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string';
+    });
+    chatHistory.forEach(function (msg) {
       if (msg.role === 'user') {
         addMessage('user', msg.content, null);
       } else if (msg.role === 'assistant') {
@@ -639,7 +756,7 @@ function clearChatHistory() {
   location.reload();
 }
 
-// ===== UI HELPER FUNCTIONS =====
+// ===== SAFE DOM UI HELPER FUNCTIONS =====
 
 function addMessage(type, content, image) {
   var chatMessages = document.getElementById('chat-messages');
@@ -648,24 +765,35 @@ function addMessage(type, content, image) {
   messageDiv.className = 'chat-message ' + (type === 'user' ? 'user-message' : 'ai-message');
   messageDiv.id = messageId;
 
+  var contentDiv = document.createElement('div');
+  contentDiv.className = 'message-content';
+
   if (type === 'user') {
-    messageDiv.innerHTML =
-      '<div class="message-content">' +
-      (image ? '<img src="' + image + '" class="message-image">' : '') +
-      (content ? '<p>' + escapeHtml(content) + '</p>' : '') +
-      '</div>';
+    if (image && typeof image === 'string' && SAFE_IMAGE_DATA_URL_RE.test(image)) {
+      var imgEl = document.createElement('img');
+      imgEl.className = 'message-image';
+      imgEl.alt = 'Lampiran soal';
+      imgEl.src = image;
+      contentDiv.appendChild(imgEl);
+    }
+    if (content) {
+      var pEl = document.createElement('p');
+      pEl.textContent = content;
+      contentDiv.appendChild(pEl);
+    }
   } else if (content === 'loading') {
-    messageDiv.innerHTML =
-      '<div class="message-content">' +
-      '<div class="loading-dots"><span></span><span></span><span></span></div>' +
-      '</div>';
+    var dotsDiv = document.createElement('div');
+    dotsDiv.className = 'loading-dots';
+    dotsDiv.innerHTML = '<span></span><span></span><span></span>';
+    contentDiv.appendChild(dotsDiv);
   } else {
-    messageDiv.innerHTML =
-      '<div class="message-content">' +
-      '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
-      '</div>';
+    var aiTextDiv = document.createElement('div');
+    aiTextDiv.className = 'ai-text markdown-body';
+    aiTextDiv.innerHTML = formatResponse(content);
+    contentDiv.appendChild(aiTextDiv);
   }
 
+  messageDiv.appendChild(contentDiv);
   chatMessages.appendChild(messageDiv);
   chatMessages.scrollTop = chatMessages.scrollHeight;
   return messageId;
@@ -675,11 +803,23 @@ function updateMessage(messageId, content, model) {
   var messageDiv = document.getElementById(messageId);
   if (!messageDiv) return;
 
-  messageDiv.innerHTML =
-    '<div class="message-content">' +
-    '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
-    (model ? '<span class="model-tag">' + escapeHtml(model) + '</span>' : '') +
-    '</div>';
+  messageDiv.textContent = '';
+  var contentDiv = document.createElement('div');
+  contentDiv.className = 'message-content';
+
+  var aiTextDiv = document.createElement('div');
+  aiTextDiv.className = 'ai-text markdown-body';
+  aiTextDiv.innerHTML = formatResponse(content);
+  contentDiv.appendChild(aiTextDiv);
+
+  if (model) {
+    var tagSpan = document.createElement('span');
+    tagSpan.className = 'model-tag';
+    tagSpan.textContent = model;
+    contentDiv.appendChild(tagSpan);
+  }
+
+  messageDiv.appendChild(contentDiv);
 }
 
 function escapeHtml(text) {
@@ -737,7 +877,6 @@ function initCustomSelectShell() {
   customSelectEl.appendChild(trigger);
   customSelectEl.appendChild(customSelectOptionsPanel);
 
-  // Refresh button next to model dropdown
   refreshModelsBtn = document.createElement('button');
   refreshModelsBtn.type = 'button';
   refreshModelsBtn.className = 'model-refresh-btn';

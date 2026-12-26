@@ -1,9 +1,9 @@
 /**
  * Local Development Server for SPK Calculator
  *
- * Serves static files for local development.
- * AI API calls and dynamic model discovery are proxied through this server
- * using api/_providers.js to keep API keys secure and eliminate hardcoded models.
+ * Serves static web files with security headers & sensitive-file blocking,
+ * and proxies hardened AI endpoints (/api/models, /api/chat) using
+ * api/_providers.js, api/_prompts.js, and api/_security.js.
  *
  * Run: npm run dev
  * Then open: http://localhost:3000
@@ -18,59 +18,81 @@ const {
   getModelsCatalog,
   getPublicCatalog
 } = require('./api/_providers');
+const {
+  resolveAllowedOrigin,
+  applySecurityHeaders,
+  checkChatRateLimit,
+  checkModelsRateLimit,
+  validateAndBuildSafeMessages,
+  sanitizeModelOutput,
+  sanitizeUpstreamError,
+  isBlockedStaticPath
+} = require('./api/_security');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Parse JSON body for proxy endpoint (support base64 images up to 25MB)
-app.use(express.json({ limit: '25mb' }));
-app.use(express.urlencoded({ limit: '25mb', extended: true }));
+app.disable('x-powered-by');
 
-// Serve static files — disable cache for dev (always get latest files)
-app.use(express.static(path.join(__dirname), {
-  etag: false,
-  lastModified: false,
-  setHeaders: (res) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
-  }
-}));
+// Parse JSON body (supports base64 images up to 10MB payload)
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ limit: '10mb', extended: true }));
+
+// Global security headers middleware
+app.use((req, res, next) => {
+  applySecurityHeaders(res, req.path.startsWith('/api/'));
+  next();
+});
 
 // ===== DYNAMIC AI MODELS DISCOVERY ENDPOINT =====
 app.get('/api/models', async (req, res) => {
+  const allowedOrigin = resolveAllowedOrigin(req);
+  if (req.headers.origin && !allowedOrigin) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
+
+  const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+  const rateCheck = checkModelsRateLimit(req, forceRefresh);
+  if (!rateCheck.allowed) {
+    res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
+    return res.status(429).json({ error: rateCheck.message });
+  }
+
   try {
-    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const catalog = await getModelsCatalog({ forceRefresh });
     res.setHeader('Cache-Control', 'no-store');
     return res.json(getPublicCatalog(catalog));
   } catch (error) {
     console.error('[Models Discovery Error]', error.message);
-    return res.status(500).json({ error: 'Failed to fetch AI models: ' + error.message });
+    return res.status(500).json({ error: 'Gagal memuat daftar model AI.' });
   }
 });
 
-// ===== AI CHAT PROXY ENDPOINT =====
+// ===== HARDENED AI CHAT PROXY ENDPOINT =====
 app.post('/api/chat', async (req, res) => {
+  const allowedOrigin = resolveAllowedOrigin(req);
+  if (req.headers.origin && !allowedOrigin) {
+    return res.status(403).json({ error: 'Origin not allowed' });
+  }
+
+  const rateCheck = checkChatRateLimit(req);
+  if (!rateCheck.allowed) {
+    res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
+    return res.status(429).json({ error: rateCheck.message });
+  }
+
   try {
-    const { provider, model, messages, max_tokens, temperature } = req.body;
-
-    if (!provider || !model || !messages) {
-      return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
+    const validated = validateAndBuildSafeMessages(req.body);
+    if (!validated.ok) {
+      if (validated.blockedReason) {
+        console.warn('[AI Security] Blocked request:', validated.blockedReason);
+      }
+      return res.status(validated.status || 400).json({ error: validated.error });
     }
 
-    if (typeof model !== 'string' || model.length > 128) {
-      return res.status(400).json({ error: 'Invalid model' });
-    }
-
-    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 30 ||
-        !messages.every((m) => m && typeof m.role === 'string' && (typeof m.content === 'string' || Array.isArray(m.content)))) {
-      return res.status(400).json({ error: 'Invalid messages format' });
-    }
-
-    const providerConfig = getProviderById(provider);
+    const providerConfig = getProviderById(validated.provider);
     if (!providerConfig) {
-      return res.status(400).json({ error: 'Provider tidak aktif atau belum dikonfigurasi: ' + provider });
+      return res.status(400).json({ error: 'Provider tidak aktif atau belum dikonfigurasi.' });
     }
 
     const response = await fetch(providerConfig.chatUrl, {
@@ -80,26 +102,61 @@ app.post('/api/chat', async (req, res) => {
         'Authorization': 'Bearer ' + providerConfig.apiKey
       },
       body: JSON.stringify({
-        model: model,
-        messages: messages,
+        model: validated.model,
+        messages: validated.messages,
         stream: false,
-        max_tokens: Math.min(Number(max_tokens) || 4000, 4000),
-        temperature: Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
+        max_tokens: validated.max_tokens,
+        temperature: validated.temperature
       })
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-      return res.status(response.status).json(data);
+      console.warn('[Proxy Upstream Error]', providerConfig.id, validated.model, response.status);
+      return res.status(response.status).json({
+        error: sanitizeUpstreamError(response.status, providerConfig.name)
+      });
     }
 
-    return res.json(data);
+    const rawContent = data?.choices?.[0]?.message?.content;
+    const safeContent = sanitizeModelOutput(typeof rawContent === 'string' ? rawContent : '');
+
+    return res.json({
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: safeContent
+          }
+        }
+      ]
+    });
   } catch (error) {
     console.error('[Proxy Error]', error.message);
-    return res.status(500).json({ error: 'Internal server error: ' + error.message });
+    return res.status(500).json({ error: 'Terjadi kesalahan internal saat menghubungi layanan AI.' });
   }
 });
+
+// Block direct static access to backend source, configs, .env, caches, and dotfiles
+app.use((req, res, next) => {
+  if (isBlockedStaticPath(req.path)) {
+    return res.status(404).end();
+  }
+  next();
+});
+
+// Serve static web files — disable cache for dev (always get latest files)
+app.use(express.static(path.join(__dirname), {
+  dotfiles: 'deny',
+  etag: false,
+  lastModified: false,
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+}));
 
 app.listen(PORT, () => {
   const configured = getConfiguredProviders();
@@ -111,6 +168,8 @@ app.listen(PORT, () => {
   console.log('  Server running at: http://localhost:' + PORT);
   console.log('  Active AI providers (' + configured.length + '): ' +
     (configured.length > 0 ? configured.map((p) => p.name).join(', ') : 'none configured in .env'));
+  console.log('');
+  console.log('  Security: Server-side prompts, prompt-injection shield, rate limiting, CSP active');
   console.log('');
   console.log('  Endpoints:');
   console.log('    GET  http://localhost:' + PORT + '/api/models');
@@ -124,7 +183,7 @@ app.listen(PORT, () => {
   if (configured.length > 0) {
     getModelsCatalog({ forceRefresh: false })
       .then((catalog) => {
-        console.log('[Models] Ready (' + catalog.totalModels + ' models from ' +
+        console.log('[Models] Ready (' + catalog.totalModels + ' verified models from ' +
           catalog.providers.filter((p) => p.status === 'ok').length + ' healthy providers, source: ' +
           catalog.cacheSource + ')');
       })

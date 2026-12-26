@@ -1,46 +1,28 @@
 /**
- * Vercel Serverless Function - AI Chat Proxy
+ * Vercel Serverless Function - Hardened AI Chat Proxy
  *
- * Runs as a serverless function on Vercel when POST /api/chat is called.
- * Providers & API keys are resolved dynamically from environment variables
- * via api/_providers.js (zero hardcoded providers or models).
- *
- * Security:
- * - CORS is restricted to same-origin (the deployed site itself), localhost,
- *   and any extra origins listed in the ALLOWED_ORIGINS env var
- *   (comma-separated).
- * - Request body is validated and max_tokens is capped so the endpoint
- *   cannot be abused to drain API credits.
- *
- * For local development, server.js handles this endpoint instead.
+ * Security controls enforced on every request:
+ * - Strict CORS / same-origin validation + security headers
+ * - Per-IP sliding-window rate limiting
+ * - Server-enforced SPK system prompts (client cannot inject/override system role)
+ * - Prompt injection, jailbreak, & prompt extraction detection
+ * - Multimodal image SSRF prevention (strict base64 data-URL allowlist only)
+ * - Output leakage redaction & raw HTML/script stripping
+ * - Sanitized upstream error responses (no internal detail leaks)
  */
 
 const { getProviderById } = require('./_providers');
-
-const MAX_TOKENS_CAP = 4000;
-const MAX_MESSAGES = 30;
-const MAX_CONTENT_CHARS = 16000; // total across all messages
-
-function resolveAllowedOrigin(req) {
-  const origin = req.headers.origin;
-  if (!origin) return null;
-
-  // Same-origin: the deployed site itself (production + preview deploys)
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  if (host && origin === 'https://' + host) return origin;
-
-  // Local development
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
-
-  // Extra origins via env var (comma-separated), e.g. a custom domain
-  const extra = (process.env.ALLOWED_ORIGINS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return extra.includes(origin) ? origin : null;
-}
+const {
+  resolveAllowedOrigin,
+  applySecurityHeaders,
+  checkChatRateLimit,
+  validateAndBuildSafeMessages,
+  sanitizeModelOutput,
+  sanitizeUpstreamError
+} = require('./_security');
 
 module.exports = async function handler(req, res) {
+  applySecurityHeaders(res, true);
   const allowedOrigin = resolveAllowedOrigin(req);
 
   if (allowedOrigin) {
@@ -50,56 +32,36 @@ module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
-  // Handle preflight
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
   }
 
-  // Only allow POST
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed. Use POST.' });
   }
 
-  // Reject browser requests from unknown origins
   if (req.headers.origin && !allowedOrigin) {
     return res.status(403).json({ error: 'Origin not allowed' });
   }
 
+  const rateCheck = checkChatRateLimit(req);
+  if (!rateCheck.allowed) {
+    res.setHeader('Retry-After', String(rateCheck.retryAfterSec));
+    return res.status(429).json({ error: rateCheck.message });
+  }
+
   try {
-    const { provider, model, messages, max_tokens, temperature } = req.body;
-
-    if (!provider || !model || !messages) {
-      return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
-    }
-
-    const providerConfig = getProviderById(provider);
-    if (!providerConfig) {
-      return res.status(400).json({ error: 'Provider tidak aktif atau belum dikonfigurasi: ' + provider });
-    }
-
-    if (typeof model !== 'string' || model.length > 128) {
-      return res.status(400).json({ error: 'Invalid model' });
-    }
-
-    if (
-      !Array.isArray(messages) ||
-      messages.length === 0 ||
-      messages.length > MAX_MESSAGES ||
-      !messages.every((m) => m && typeof m.role === 'string' && (typeof m.content === 'string' || Array.isArray(m.content)))
-    ) {
-      return res.status(400).json({ error: 'Invalid messages format' });
-    }
-
-    const totalTextChars = messages.reduce((sum, m) => {
-      if (typeof m.content === 'string') return sum + m.content.length;
-      if (Array.isArray(m.content)) {
-        return sum + m.content.reduce((s, part) => s + (part && typeof part.text === 'string' ? part.text.length : 0), 0);
+    const validated = validateAndBuildSafeMessages(req.body);
+    if (!validated.ok) {
+      if (validated.blockedReason) {
+        console.warn('[AI Security] Blocked request:', validated.blockedReason);
       }
-      return sum;
-    }, 0);
+      return res.status(validated.status || 400).json({ error: validated.error });
+    }
 
-    if (totalTextChars > MAX_CONTENT_CHARS) {
-      return res.status(400).json({ error: 'Messages too long' });
+    const providerConfig = getProviderById(validated.provider);
+    if (!providerConfig) {
+      return res.status(400).json({ error: 'Provider tidak aktif atau belum dikonfigurasi.' });
     }
 
     const response = await fetch(providerConfig.chatUrl, {
@@ -109,23 +71,38 @@ module.exports = async function handler(req, res) {
         'Authorization': 'Bearer ' + providerConfig.apiKey
       },
       body: JSON.stringify({
-        model: model,
-        messages: messages,
+        model: validated.model,
+        messages: validated.messages,
         stream: false,
-        max_tokens: Math.min(Number(max_tokens) || MAX_TOKENS_CAP, MAX_TOKENS_CAP),
-        temperature: Math.min(Math.max(Number(temperature) || 0.7, 0), 1)
+        max_tokens: validated.max_tokens,
+        temperature: validated.temperature
       })
     });
 
-    const data = await response.json();
+    const data = await response.json().catch(() => null);
 
     if (!response.ok) {
-      return res.status(response.status).json(data);
+      console.warn('[Vercel Proxy Upstream Error]', providerConfig.id, validated.model, response.status);
+      return res.status(response.status).json({
+        error: sanitizeUpstreamError(response.status, providerConfig.name)
+      });
     }
 
-    return res.status(200).json(data);
+    const rawContent = data?.choices?.[0]?.message?.content;
+    const safeContent = sanitizeModelOutput(typeof rawContent === 'string' ? rawContent : '');
+
+    return res.status(200).json({
+      choices: [
+        {
+          message: {
+            role: 'assistant',
+            content: safeContent
+          }
+        }
+      ]
+    });
   } catch (error) {
     console.error('[Vercel Proxy Error]', error.message);
-    return res.status(500).json({ error: 'Internal server error: ' + error.message });
+    return res.status(500).json({ error: 'Terjadi kesalahan internal saat menghubungi layanan AI.' });
   }
 };

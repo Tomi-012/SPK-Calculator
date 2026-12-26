@@ -201,13 +201,13 @@ function getProviderById(providerId) {
 // Non-chat modalities / utility models unsuitable for SPK text/math chat
 const EXCLUDED_MODEL_PATTERNS = [
   /(^|[-_/:])(embed(ding)?s?|text-embedding|bge|e5|gte)([-_/:]|$)/i,
-  /(^|[-_/:])(tts|asr|whisper|audio|speech|realtime|s2s|livetranslate|tingwu|transcribe|voice)([-_/:]|$)/i,
+  /(^|[-_/:])(tts|asr|whisper|audio|speech|realtime|s2s|livetranslate|tingwu|transcribe|voice|playai|orpheus)([-_/:]|$)/i,
   /(^|[-_/:])(image|img|dall-e|flux|sdxl|stable-diffusion|midjourney|sora|video|t2i|i2v|t2v|wan\d[\d.]*|z-image|cogview|kolors|imagen)([-_/:]|$)/i,
-  /(^|[-_/:])(rerank(er)?|moderation|content-safety|guard|shield|mt|translate|ocr|decision-model|ccai|classifier)([-_/:]|$)/i
+  /(^|[-_/:])(rerank(er)?|moderation|content-safety|guard|safeguard|shield|mt|translate|ocr|decision-model|ccai|classifier)([-_/:]|$)/i
 ];
 
 // Heuristic vision indicators when provider API does not expose explicit capabilities metadata
-const VISION_HINT_PATTERN = /(^|[-_/:])(vl|vision|omni|4\.?6v|4\.?5v|4v|pixtral|llava|qvq)([-_/:]|$)|(gemini|claude|gpt-4o|gpt-5|gpt-6)/i;
+const VISION_HINT_PATTERN = /(^|[-_/:])(vl|vision|omni|4\.?6v|4\.?5v|4v|pixtral|llava|qvq)([-_/:]|$)|(gemini|claude|gpt-4o|gpt-5|gpt-6|llama-4-scout|llama-4-maverick)/i;
 
 // Heuristic reasoning indicators
 const REASONING_HINT_PATTERN = /(^|[-_/:])(thinking|reasoner|reasoning|qwq|r1|o1|o3|o4)([-_/:]|$)/i;
@@ -220,6 +220,7 @@ const DATE_SUFFIX_RE = /(-\d{4}-\d{2}-\d{2}|-(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3
 
 function isSuitableChatModel(rawItem, id) {
   if (!id || id.length > 128) return false;
+  if (rawItem && rawItem.active === false) return false;
 
   const itemType = String(rawItem.type || rawItem.mode || '').toLowerCase();
   if (itemType && /(embed|audio|image|video|tts|asr|rerank|moderation|speech)/.test(itemType)) {
