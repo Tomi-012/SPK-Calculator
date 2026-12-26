@@ -828,12 +828,123 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-// ===== DYNAMIC CUSTOM SELECT DROPDOWN + REFRESH BUTTON =====
+// ===== DYNAMIC CUSTOM SELECT DROPDOWN + SEARCH + REFRESH BUTTON =====
 
 var customSelectEl = null;
+var customSelectTrigger = null;
 var customSelectValueSpan = null;
 var customSelectOptionsPanel = null;
+var customSelectSearchInput = null;
+var customSelectListEl = null;
 var refreshModelsBtn = null;
+
+function parseOptionDisplay(rawText) {
+  var text = String(rawText || '');
+  var latency = '';
+  var vision = false;
+
+  var latMatch = text.match(/\s*\((\d+\s*ms)\)\s*$/i);
+  if (latMatch) {
+    latency = latMatch[1].replace(/\s+/g, '');
+    text = text.slice(0, latMatch.index);
+  }
+
+  if (/\s*\[Vision\]\s*/i.test(text)) {
+    vision = true;
+    text = text.replace(/\s*\[Vision\]\s*/i, ' ').trim();
+  }
+
+  return { name: text.trim(), vision: vision, latency: latency };
+}
+
+function createOptionElement(opt, selectedValue) {
+  var optionDiv = document.createElement('div');
+  optionDiv.className = 'custom-select-option';
+  optionDiv.setAttribute('data-value', opt.value);
+  optionDiv.setAttribute('data-search', (opt.text + ' ' + opt.value).toLowerCase());
+  optionDiv.title = opt.text;
+
+  if (opt.value === selectedValue) {
+    optionDiv.classList.add('selected');
+  }
+
+  var parsed = parseOptionDisplay(opt.text);
+
+  var mainSpan = document.createElement('span');
+  mainSpan.className = 'option-main';
+
+  var checkSpan = document.createElement('span');
+  checkSpan.className = 'option-check';
+  checkSpan.textContent = '✓';
+
+  var nameSpan = document.createElement('span');
+  nameSpan.className = 'option-name';
+  nameSpan.textContent = parsed.name;
+
+  mainSpan.appendChild(checkSpan);
+  mainSpan.appendChild(nameSpan);
+  optionDiv.appendChild(mainSpan);
+
+  if (parsed.vision || parsed.latency) {
+    var metaSpan = document.createElement('span');
+    metaSpan.className = 'option-meta';
+
+    if (parsed.vision) {
+      var vBadge = document.createElement('span');
+      vBadge.className = 'option-badge-vision';
+      vBadge.textContent = 'Vision';
+      metaSpan.appendChild(vBadge);
+    }
+    if (parsed.latency) {
+      var lBadge = document.createElement('span');
+      lBadge.className = 'option-badge-latency';
+      lBadge.textContent = parsed.latency;
+      metaSpan.appendChild(lBadge);
+    }
+
+    optionDiv.appendChild(metaSpan);
+  }
+
+  return optionDiv;
+}
+
+function filterDropdownOptions(query) {
+  if (!customSelectListEl) return;
+  var q = String(query || '').trim().toLowerCase();
+  var groups = customSelectListEl.querySelectorAll('.custom-select-group');
+  var topOptions = customSelectListEl.querySelectorAll(':scope > .custom-select-option');
+  var visibleCount = 0;
+
+  for (var t = 0; t < topOptions.length; t++) {
+    var matchTop = !q || (topOptions[t].getAttribute('data-search') || '').indexOf(q) !== -1;
+    topOptions[t].style.display = matchTop ? '' : 'none';
+    if (matchTop) visibleCount++;
+  }
+
+  for (var g = 0; g < groups.length; g++) {
+    var groupEl = groups[g];
+    var groupSearch = (groupEl.getAttribute('data-group-search') || '').toLowerCase();
+    var groupMatches = q && groupSearch.indexOf(q) !== -1;
+    var opts = groupEl.querySelectorAll('.custom-select-option');
+    var groupVisible = 0;
+
+    for (var i = 0; i < opts.length; i++) {
+      var optSearch = opts[i].getAttribute('data-search') || '';
+      var show = !q || groupMatches || optSearch.indexOf(q) !== -1;
+      opts[i].style.display = show ? '' : 'none';
+      if (show) {
+        groupVisible++;
+        visibleCount++;
+      }
+    }
+    groupEl.style.display = groupVisible > 0 ? '' : 'none';
+  }
+
+  var emptyEl = customSelectListEl.querySelector('.custom-select-empty');
+  if (emptyEl) {
+    emptyEl.style.display = visibleCount === 0 ? 'block' : 'none';
+  }
+}
 
 function initCustomSelectShell() {
   var nativeSelect = document.getElementById('ai-model-select');
@@ -844,9 +955,9 @@ function initCustomSelectShell() {
   customSelectEl = document.createElement('div');
   customSelectEl.className = 'custom-select';
 
-  var trigger = document.createElement('button');
-  trigger.className = 'custom-select-trigger';
-  trigger.type = 'button';
+  customSelectTrigger = document.createElement('button');
+  customSelectTrigger.className = 'custom-select-trigger';
+  customSelectTrigger.type = 'button';
 
   customSelectValueSpan = document.createElement('span');
   customSelectValueSpan.className = 'custom-select-value';
@@ -868,13 +979,35 @@ function initCustomSelectShell() {
   polyline.setAttribute('stroke-linejoin', 'round');
   arrowSvg.appendChild(polyline);
 
-  trigger.appendChild(customSelectValueSpan);
-  trigger.appendChild(arrowSvg);
+  customSelectTrigger.appendChild(customSelectValueSpan);
+  customSelectTrigger.appendChild(arrowSvg);
 
   customSelectOptionsPanel = document.createElement('div');
   customSelectOptionsPanel.className = 'custom-select-options';
 
-  customSelectEl.appendChild(trigger);
+  var searchWrap = document.createElement('div');
+  searchWrap.className = 'custom-select-search-wrap';
+
+  customSelectSearchInput = document.createElement('input');
+  customSelectSearchInput.type = 'text';
+  customSelectSearchInput.className = 'custom-select-search';
+  customSelectSearchInput.placeholder = 'Cari model atau ketik "vision"...';
+  customSelectSearchInput.setAttribute('aria-label', 'Cari model AI');
+  customSelectSearchInput.addEventListener('click', function (e) {
+    e.stopPropagation();
+  });
+  customSelectSearchInput.addEventListener('input', function () {
+    filterDropdownOptions(this.value);
+  });
+  searchWrap.appendChild(customSelectSearchInput);
+
+  customSelectListEl = document.createElement('div');
+  customSelectListEl.className = 'custom-select-list';
+
+  customSelectOptionsPanel.appendChild(searchWrap);
+  customSelectOptionsPanel.appendChild(customSelectListEl);
+
+  customSelectEl.appendChild(customSelectTrigger);
   customSelectEl.appendChild(customSelectOptionsPanel);
 
   refreshModelsBtn = document.createElement('button');
@@ -900,7 +1033,7 @@ function initCustomSelectShell() {
   nativeSelect.parentNode.appendChild(customSelectEl);
   nativeSelect.parentNode.appendChild(refreshModelsBtn);
 
-  trigger.addEventListener('click', function (e) {
+  customSelectTrigger.addEventListener('click', function (e) {
     e.preventDefault();
     e.stopPropagation();
     var isOpen = customSelectEl.classList.contains('open');
@@ -912,29 +1045,27 @@ function initCustomSelectShell() {
 
     if (!isOpen) {
       customSelectEl.classList.add('open');
-      var selectedOption = customSelectOptionsPanel.querySelector('.custom-select-option.selected');
+      if (customSelectSearchInput) {
+        customSelectSearchInput.value = '';
+        filterDropdownOptions('');
+      }
+      var selectedOption = customSelectListEl.querySelector('.custom-select-option.selected');
       if (selectedOption) {
         selectedOption.scrollIntoView({ block: 'nearest' });
       }
     }
   });
 
-  customSelectOptionsPanel.addEventListener('click', function (e) {
-    var target = e.target;
-    if (!target.classList.contains('custom-select-option')) return;
+  customSelectListEl.addEventListener('click', function (e) {
+    var target = e.target.closest('.custom-select-option');
+    if (!target) return;
 
     var value = target.getAttribute('data-value');
     if (!value) return;
 
     nativeSelect.value = value;
     saveSelectedModel(value);
-    customSelectValueSpan.textContent = target.textContent;
-
-    var allOptions = customSelectOptionsPanel.querySelectorAll('.custom-select-option');
-    for (var m = 0; m < allOptions.length; m++) {
-      allOptions[m].classList.remove('selected');
-    }
-    target.classList.add('selected');
+    syncCustomSelectSelection();
     customSelectEl.classList.remove('open');
   });
 
@@ -947,7 +1078,7 @@ function initCustomSelectShell() {
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && customSelectEl && customSelectEl.classList.contains('open')) {
       customSelectEl.classList.remove('open');
-      trigger.focus();
+      customSelectTrigger.focus();
     }
   });
 
@@ -962,52 +1093,56 @@ function rebuildCustomSelect() {
   if (!nativeSelect) return;
   if (!customSelectEl) initCustomSelectShell();
 
-  customSelectOptionsPanel.innerHTML = '';
+  customSelectListEl.innerHTML = '';
 
   var children = nativeSelect.children;
   for (var i = 0; i < children.length; i++) {
     var child = children[i];
     if (child.tagName === 'OPTGROUP') {
+      var groupWrap = document.createElement('div');
+      groupWrap.className = 'custom-select-group';
+      groupWrap.setAttribute('data-group-search', child.label);
+
       var groupLabel = document.createElement('div');
       groupLabel.className = 'custom-select-group-label';
       groupLabel.textContent = child.label;
-      customSelectOptionsPanel.appendChild(groupLabel);
+      groupWrap.appendChild(groupLabel);
 
       var groupOptions = child.children;
       for (var j = 0; j < groupOptions.length; j++) {
-        var opt = groupOptions[j];
-        var optionDiv = document.createElement('div');
-        optionDiv.className = 'custom-select-option';
-        optionDiv.setAttribute('data-value', opt.value);
-        optionDiv.textContent = opt.text;
-        if (opt.value === nativeSelect.value) {
-          optionDiv.classList.add('selected');
-        }
-        customSelectOptionsPanel.appendChild(optionDiv);
+        groupWrap.appendChild(createOptionElement(groupOptions[j], nativeSelect.value));
       }
+      customSelectListEl.appendChild(groupWrap);
     } else if (child.tagName === 'OPTION') {
-      var topOptionDiv = document.createElement('div');
-      topOptionDiv.className = 'custom-select-option';
-      topOptionDiv.setAttribute('data-value', child.value);
-      topOptionDiv.textContent = child.text;
-      if (child.value === nativeSelect.value) {
-        topOptionDiv.classList.add('selected');
-      }
-      customSelectOptionsPanel.appendChild(topOptionDiv);
+      customSelectListEl.appendChild(createOptionElement(child, nativeSelect.value));
     }
   }
 
+  var emptyDiv = document.createElement('div');
+  emptyDiv.className = 'custom-select-empty';
+  emptyDiv.textContent = 'Model tidak ditemukan';
+  emptyDiv.style.display = 'none';
+  customSelectListEl.appendChild(emptyDiv);
+
+  if (customSelectSearchInput && customSelectSearchInput.value) {
+    filterDropdownOptions(customSelectSearchInput.value);
+  }
   syncCustomSelectSelection();
 }
 
 function syncCustomSelectSelection() {
   var nativeSelect = document.getElementById('ai-model-select');
-  if (!nativeSelect || !customSelectValueSpan || !customSelectOptionsPanel) return;
+  if (!nativeSelect || !customSelectValueSpan || !customSelectListEl) return;
 
   var selectedOpt = nativeSelect.options[nativeSelect.selectedIndex];
-  customSelectValueSpan.textContent = selectedOpt ? selectedOpt.text : 'Auto';
+  var labelText = selectedOpt ? selectedOpt.text : 'Auto';
+  var parsed = parseOptionDisplay(labelText);
+  customSelectValueSpan.textContent = parsed.vision ? parsed.name + ' [Vision]' : parsed.name;
+  if (customSelectTrigger) {
+    customSelectTrigger.title = labelText;
+  }
 
-  var allOptions = customSelectOptionsPanel.querySelectorAll('.custom-select-option');
+  var allOptions = customSelectListEl.querySelectorAll('.custom-select-option');
   for (var n = 0; n < allOptions.length; n++) {
     allOptions[n].classList.remove('selected');
     if (allOptions[n].getAttribute('data-value') === nativeSelect.value) {
