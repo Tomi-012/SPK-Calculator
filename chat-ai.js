@@ -1,18 +1,35 @@
 /**
  * SPK Calculator - AI Chat Core Logic
  * Shared across all method AI chat pages
- * 
+ *
+ * Zero hardcoded AI providers or models:
+ * - Active providers and suitable chat/vision models are discovered dynamically
+ *   from `/api/models`, persisted in localStorage for instant subsequent loads,
+ *   and refreshed automatically when stale or on manual refresh.
+ *
  * Each HTML page must define BEFORE including this file:
  * - METHOD_ID, METHOD_NAME, METHOD_FULL_NAME, SYSTEM_PROMPT
  */
 
-// ===== API PROXY (keys secured on server via .env) =====
+// ===== API ENDPOINTS (keys & providers configured on server via .env) =====
 var API_PROXY_URL = '/api/chat';
+var MODELS_API_URL = '/api/models';
+
+// ===== STORAGE KEYS =====
+var STORAGE_KEY = 'spk_chat_' + (typeof METHOD_ID !== 'undefined' ? METHOD_ID : 'default');
+var MODELS_CACHE_KEY = 'spk_ai_models_catalog_v1';
+var SELECTED_MODEL_KEY = 'spk_ai_selected_model_v1';
+var LAST_WORKING_MODEL_KEY = 'spk_ai_last_working_model_v1';
+var CLIENT_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour client-side freshness window
 
 // ===== STATE =====
 var uploadedImageData = null;
 var chatHistory = [];
-var STORAGE_KEY = 'spk_chat_' + (typeof METHOD_ID !== 'undefined' ? METHOD_ID : 'default');
+var modelsCatalog = null;
+var modelsReadyPromise = null;
+var isRefreshingModels = false;
+var globalFailedModels = new Set();
+var modelCooldowns = new Map();
 
 // ===== UI SETUP =====
 var messageInput = document.getElementById('message-input');
@@ -97,63 +114,336 @@ function sendQuickPrompt(text) {
   sendMessage();
 }
 
-// ===== STATE GLOBAL TRACKER FOR AUTO MODE =====
-var globalFailedModels = new Set();
-var modelCooldowns = new Map();
+// ===== MODEL CATALOG STORAGE & DYNAMIC DISCOVERY =====
 
-var GLM_AUTO_MODELS = [
-  "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
-  "glm-4.7", "glm-4.7-flash", "glm-4.6", "glm-4.6v",
-  "glm-4.6v-flash", "glm-4.5", "glm-4.5-flash", "glm-4.5-air"
-];
+function readCachedCatalog() {
+  try {
+    var raw = localStorage.getItem(MODELS_CACHE_KEY);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.providers) || !parsed.savedAt) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
 
-var QWEN_AUTO_MODELS = [
-  "qwen3.5-omni-flash",
-  "qwen3.5-omni-plus",
-  "qwen3.8-omni-flash",
-  "qwen-flash-character",
-  "qwen-plus-character"
-];
+function saveCachedCatalog(catalog) {
+  try {
+    var payload = {
+      fetchedAt: catalog.fetchedAt || Date.now(),
+      savedAt: Date.now(),
+      totalModels: catalog.totalModels || 0,
+      providers: catalog.providers || [],
+      auto: catalog.auto || { text: [], vision: [] }
+    };
+    localStorage.setItem(MODELS_CACHE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    console.warn('[Models] Failed to save catalog to localStorage:', e);
+  }
+}
 
-var ROUTER_AUTO_MODELS = [
-  "alibaba/deepseek-v4.1-flash",
-  "alibaba/qwen-coder-plus",
-  "ag/gemini-3.5-flash-low",
-  "ag/gemini-3-flash-agent",
-  "alibaba/qwen3.8-flash",
-  "Gacor",
-  "kr/claude-haiku-4.5",
-  "alibaba/kimi-k3"
-];
+function getSavedSelectedModel() {
+  try {
+    return localStorage.getItem(SELECTED_MODEL_KEY) || 'auto';
+  } catch (e) {
+    return 'auto';
+  }
+}
 
-// Top fastest models across all providers
-var GLOBAL_AUTO_TEXT_MODELS = [
-  { provider: '9router', model: 'alibaba/qwen-coder-plus' },
-  { provider: '9router', model: 'alibaba/deepseek-v4.1-flash' },
-  { provider: 'qwen', model: 'qwen-flash-character' },
-  { provider: '9router', model: 'openrouter/nvidia/nemotron-3-super-120b-a12b:free' },
-  { provider: 'glm', model: 'glm-4.5-air' },
-  { provider: '9router', model: 'Gacor' },
-  { provider: 'glm', model: 'glm-5.2' },
-  { provider: '9router', model: 'alibaba/kimi-k3' }
-];
+function saveSelectedModel(value) {
+  try {
+    if (value) localStorage.setItem(SELECTED_MODEL_KEY, value);
+  } catch (e) {
+    // ignore storage errors
+  }
+}
 
-var GLOBAL_AUTO_VISION_MODELS = [
-  { provider: '9router', model: 'claude-GL.M' },
-  { provider: '9router', model: 'glm/glm-4.6v' },
-  { provider: '9router', model: 'gemini/gemini-3.6-flash' },
-  { provider: '9router', model: 'alibaba/deepseek-v4.1-flash' },
-  { provider: '9router', model: 'glm/glm-5.3-flash' },
-  { provider: 'glm', model: 'glm-4.6v' }
-];
+function getLastWorkingModel(mode) {
+  try {
+    var raw = localStorage.getItem(LAST_WORKING_MODEL_KEY);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return parsed && parsed[mode] ? parsed[mode] : null;
+  } catch (e) {
+    return null;
+  }
+}
 
-// ===== GLOBAL AUTO MODE =====
+function saveLastWorkingModel(mode, provider, model) {
+  try {
+    var raw = localStorage.getItem(LAST_WORKING_MODEL_KEY);
+    var parsed = raw ? JSON.parse(raw) : {};
+    parsed[mode] = { provider: provider, model: model, at: Date.now() };
+    localStorage.setItem(LAST_WORKING_MODEL_KEY, JSON.stringify(parsed));
+  } catch (e) {
+    // ignore storage errors
+  }
+}
 
-async function handleGlobalAuto(question, image) {
-  var candidates = image ? GLOBAL_AUTO_VISION_MODELS.slice() : GLOBAL_AUTO_TEXT_MODELS.slice();
+function getHealthyProviders(catalog) {
+  if (!catalog || !Array.isArray(catalog.providers)) return [];
+  return catalog.providers.filter(function (p) {
+    return p && p.status === 'ok' && Array.isArray(p.models) && p.models.length > 0;
+  });
+}
+
+function populateModelSelector(catalog) {
+  var nativeSelect = document.getElementById('ai-model-select');
+  if (!nativeSelect) return;
+
+  var previousValue = nativeSelect.value || getSavedSelectedModel() || 'auto';
+  var healthyProviders = getHealthyProviders(catalog);
+  var totalModels = healthyProviders.reduce(function (sum, p) { return sum + p.models.length; }, 0);
+
+  nativeSelect.innerHTML = '';
+
+  var globalAutoOpt = document.createElement('option');
+  globalAutoOpt.value = 'auto';
+  globalAutoOpt.textContent = totalModels > 0
+    ? 'Auto (' + totalModels + ' model)'
+    : 'Auto (Menunggu model...)';
+  nativeSelect.appendChild(globalAutoOpt);
+
+  for (var i = 0; i < healthyProviders.length; i++) {
+    var provider = healthyProviders[i];
+    var optgroup = document.createElement('optgroup');
+    optgroup.label = provider.name + ' (' + provider.models.length + ')';
+
+    var providerAutoOpt = document.createElement('option');
+    providerAutoOpt.value = 'auto::' + provider.id;
+    providerAutoOpt.textContent = 'Auto (' + provider.name + ')';
+    optgroup.appendChild(providerAutoOpt);
+
+    for (var j = 0; j < provider.models.length; j++) {
+      var m = provider.models[j];
+      var opt = document.createElement('option');
+      opt.value = provider.id + '::' + m.id;
+      opt.textContent = m.label || (m.vision ? m.id + ' [Vision]' : m.id);
+      optgroup.appendChild(opt);
+    }
+
+    nativeSelect.appendChild(optgroup);
+  }
+
+  // Restore saved/previous selection if still available; otherwise default to global auto
+  var savedTarget = getSavedSelectedModel();
+  var candidateValue = previousValue && previousValue !== 'auto' ? previousValue : savedTarget;
+  var hasCandidate = false;
+  for (var k = 0; k < nativeSelect.options.length; k++) {
+    if (nativeSelect.options[k].value === candidateValue) {
+      hasCandidate = true;
+      break;
+    }
+  }
+  nativeSelect.value = hasCandidate ? candidateValue : 'auto';
+
+  rebuildCustomSelect();
+  updateRefreshButtonState(false, catalog);
+}
+
+async function fetchModelsFromServer(forceRefresh) {
+  var url = forceRefresh ? MODELS_API_URL + '?refresh=1' : MODELS_API_URL;
+  var response = await fetch(url, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json' },
+    cache: 'no-store'
+  });
+
+  if (!response.ok) {
+    var errData = await response.json().catch(function () { return {}; });
+    if (response.status === 404) {
+      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+    }
+    throw new Error(errData.error || 'Gagal memuat daftar model (' + response.status + ')');
+  }
+
+  var catalog = await response.json();
+  if (!catalog || !Array.isArray(catalog.providers)) {
+    throw new Error('Format daftar model tidak valid');
+  }
+
+  modelsCatalog = catalog;
+  if (getHealthyProviders(catalog).length > 0) {
+    saveCachedCatalog(catalog);
+  }
+  populateModelSelector(catalog);
+  return catalog;
+}
+
+function initModelsCatalog(forceRefresh) {
+  var cached = !forceRefresh ? readCachedCatalog() : null;
+
+  // Render cached catalog immediately so UI is ready with zero wait
+  if (cached && getHealthyProviders(cached).length > 0) {
+    modelsCatalog = cached;
+    populateModelSelector(cached);
+
+    var age = Date.now() - (cached.savedAt || 0);
+    if (age < CLIENT_CACHE_TTL_MS) {
+      modelsReadyPromise = Promise.resolve(cached);
+      return modelsReadyPromise;
+    }
+  }
+
+  if (isRefreshingModels && modelsReadyPromise) {
+    return modelsReadyPromise;
+  }
+
+  isRefreshingModels = true;
+  updateRefreshButtonState(true, modelsCatalog);
+
+  modelsReadyPromise = fetchModelsFromServer(Boolean(forceRefresh))
+    .catch(function (err) {
+      console.warn('[Models] Live discovery failed:', err.message);
+      if (!modelsCatalog) {
+        populateModelSelector({ providers: [], totalModels: 0 });
+      }
+      return modelsCatalog;
+    })
+    .finally(function () {
+      isRefreshingModels = false;
+      updateRefreshButtonState(false, modelsCatalog);
+    });
+
+  return modelsReadyPromise;
+}
+
+// ===== SELECTION PARSING & DYNAMIC AUTO CANDIDATES =====
+
+function parseModelSelection(value) {
+  if (!value || value === 'auto' || value === 'all-auto') {
+    return { mode: 'global-auto', provider: null, model: null };
+  }
+  if (value.indexOf('auto::') === 0) {
+    return { mode: 'provider-auto', provider: value.slice(6), model: null };
+  }
+  var sepIdx = value.indexOf('::');
+  if (sepIdx > 0) {
+    return {
+      mode: 'direct',
+      provider: value.slice(0, sepIdx),
+      model: value.slice(sepIdx + 2)
+    };
+  }
+  // Legacy fallback if any old value existed
+  return { mode: 'global-auto', provider: null, model: null };
+}
+
+function getAutoCandidates(providerFilter, hasImage) {
+  var candidates = [];
+
+  if (!modelsCatalog) return candidates;
+
+  if (!providerFilter) {
+    var autoList = hasImage
+      ? (modelsCatalog.auto && modelsCatalog.auto.vision) || []
+      : (modelsCatalog.auto && modelsCatalog.auto.text) || [];
+    candidates = autoList.slice();
+
+    // Fallback: build directly from providers if catalog.auto is empty
+    if (candidates.length === 0) {
+      var healthy = getHealthyProviders(modelsCatalog);
+      for (var i = 0; i < healthy.length; i++) {
+        var p = healthy[i];
+        for (var j = 0; j < p.models.length; j++) {
+          if (!hasImage || p.models[j].vision) {
+            candidates.push({ provider: p.id, model: p.models[j].id, vision: p.models[j].vision });
+          }
+        }
+      }
+    }
+  } else {
+    var healthyProviders = getHealthyProviders(modelsCatalog);
+    var targetProvider = null;
+    for (var k = 0; k < healthyProviders.length; k++) {
+      if (healthyProviders[k].id === providerFilter) {
+        targetProvider = healthyProviders[k];
+        break;
+      }
+    }
+    if (targetProvider) {
+      var list = targetProvider.models.slice();
+      if (hasImage) {
+        var visionOnly = list.filter(function (m) { return m.vision; });
+        var nonVision = list.filter(function (m) { return !m.vision; });
+        list = visionOnly.concat(nonVision);
+      }
+      candidates = list.slice(0, 14).map(function (m) {
+        return { provider: targetProvider.id, model: m.id, vision: m.vision };
+      });
+    }
+  }
+
+  // Prioritize last known working model (if still in candidates) for instant success
+  var modeKey = (providerFilter || 'global') + ':' + (hasImage ? 'vision' : 'text');
+  var lastWorking = getLastWorkingModel(modeKey);
+  if (lastWorking && candidates.length > 1) {
+    var idx = -1;
+    for (var c = 0; c < candidates.length; c++) {
+      if (candidates[c].provider === lastWorking.provider && candidates[c].model === lastWorking.model) {
+        idx = c;
+        break;
+      }
+    }
+    if (idx > 0) {
+      var hit = candidates.splice(idx, 1)[0];
+      candidates.unshift(hit);
+    }
+  }
+
+  return candidates;
+}
+
+// ===== UNIFIED API CALLER (WORKS WITH ANY CONFIGURED PROVIDER) =====
+
+async function callProviderApi(providerId, modelId, question, image) {
+  var userContent = image ? [
+    { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
+    { type: 'image_url', image_url: { url: image } }
+  ] : question;
+
+  var messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
+    { role: 'user', content: userContent }
+  ];
+
+  var response = await fetch(API_PROXY_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      provider: providerId,
+      model: modelId,
+      messages: messages,
+      max_tokens: 4000,
+      temperature: 0.7
+    })
+  });
+
+  if (!response.ok) {
+    var err = await response.json().catch(function () { return {}; });
+    if (response.status === 404) {
+      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
+    }
+    throw new Error(err.message || err.error?.message || err.error || providerId + ' API error (' + response.status + ')');
+  }
+
+  var data = await response.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
+async function handleAutoMode(providerFilter, question, image) {
+  var candidates = getAutoCandidates(providerFilter, Boolean(image));
+  if (candidates.length === 0) {
+    throw new Error('Belum ada model AI aktif. Pastikan API key provider sudah dikonfigurasi di .env lalu klik tombol Refresh Model.');
+  }
+
   var now = Date.now();
-  var validCandidates = candidates.filter(function(c) {
-    var key = c.provider + ':' + c.model;
+  var validCandidates = candidates.filter(function (c) {
+    var key = c.provider + '::' + c.model;
     if (globalFailedModels.has(key)) {
       var cooldownStart = modelCooldowns.get(key) || 0;
       if (now - cooldownStart < 60000) return false;
@@ -167,52 +457,36 @@ async function handleGlobalAuto(question, image) {
     validCandidates = candidates.slice();
   }
 
+  var modeKey = (providerFilter || 'global') + ':' + (image ? 'vision' : 'text');
   var lastError = null;
+
   for (var i = 0; i < validCandidates.length; i++) {
     var target = validCandidates[i];
-    var targetKey = target.provider + ':' + target.model;
-    console.log("[Global Auto] Trying: " + targetKey);
+    var targetKey = target.provider + '::' + target.model;
+    console.log('[Auto] Trying: ' + targetKey);
     try {
-      var resultText = null;
-      if (target.provider === 'glm') {
-        resultText = await callGLMApiDirect(target.model, question, image);
-      } else if (target.provider === 'qwen') {
-        resultText = await callQwenApiDirect(target.model, question, image);
-      } else if (target.provider === '9router') {
-        resultText = await callRouterApiDirect(target.model, question, image);
+      var resultText = await callProviderApi(target.provider, target.model, question, image);
+      if (resultText && resultText.trim().length > 5) {
+        saveLastWorkingModel(modeKey, target.provider, target.model);
+        return { text: resultText, model: target.provider + ' / ' + target.model };
       }
-      if (resultText && resultText.length > 5) {
-        return { text: resultText, model: target.model };
-      }
-      throw new Error("Respons kosong atau tidak valid");
+      throw new Error('Respons kosong atau tidak valid');
     } catch (err) {
-      console.warn("[Global Auto] " + targetKey + " failed: " + err.message);
+      console.warn('[Auto] ' + targetKey + ' failed: ' + err.message);
       globalFailedModels.add(targetKey);
       modelCooldowns.set(targetKey, Date.now());
       lastError = err;
-      await new Promise(function(resolve) { setTimeout(resolve, 200); });
+      await new Promise(function (resolve) { setTimeout(resolve, 200); });
     }
   }
 
-  throw new Error("Semua model pada Auto gagal: " + (lastError ? lastError.message : "Tidak ada respon"));
-}
-
-// ===== PROVIDER DETECTION =====
-
-function detectProvider(model) {
-  if (model === 'auto' || model === 'all-auto') return 'auto';
-  var m = model.toLowerCase();
-  if (m.startsWith('glm-') || (m.startsWith('glm') && !m.includes('/'))) return 'glm';
-  if (m.startsWith('qwen') && !m.includes('/')) return 'qwen';
-  if (m === 'router-auto') return '9router';
-  return '9router';
+  throw new Error('Semua model pada mode Auto gagal: ' + (lastError ? lastError.message : 'Tidak ada respon'));
 }
 
 // ===== SEND MESSAGE =====
 
 async function sendMessage() {
   var message = messageInput.value.trim();
-  var model = document.getElementById('ai-model-select').value;
   var image = uploadedImageData;
   if (!message && !image) return;
 
@@ -228,21 +502,25 @@ async function sendMessage() {
   var loadingId = addMessage('ai', 'loading');
 
   try {
+    // Ensure catalog is loaded before dispatching if still initializing
+    if (!modelsCatalog && modelsReadyPromise) {
+      await modelsReadyPromise;
+    }
+
+    var selectedValue = document.getElementById('ai-model-select').value;
+    var parsed = parseModelSelection(selectedValue);
     var res;
 
-    if (model === 'auto' || model === 'all-auto') {
-      res = await handleGlobalAuto(message, image);
+    if (parsed.mode === 'global-auto') {
+      res = await handleAutoMode(null, message, image);
+    } else if (parsed.mode === 'provider-auto') {
+      res = await handleAutoMode(parsed.provider, message, image);
     } else {
-      var provider = detectProvider(model);
-      if (provider === 'glm') {
-        res = await callGLMApi(model, message, image);
-      } else if (provider === 'qwen') {
-        res = await callQwenApi(model, message, image);
-      } else if (provider === '9router') {
-        res = await callRouterApi(model, message, image);
-      } else {
-        throw new Error('Provider tidak dikenali untuk model: ' + model);
+      var text = await callProviderApi(parsed.provider, parsed.model, message, image);
+      if (!text || !text.trim()) {
+        throw new Error('Tidak ada respons dari model ' + parsed.model);
       }
+      res = { text: text, model: parsed.provider + ' / ' + parsed.model };
     }
 
     updateMessage(loadingId, res.text, res.model);
@@ -254,277 +532,6 @@ async function sendMessage() {
     console.error('AI Chat Error:', error);
     updateMessage(loadingId, 'Error: ' + error.message);
   }
-}
-
-// ===== GLM API =====
-
-async function callGLMApi(model, question, image) {
-  if (model === 'glm-auto') {
-    return await handleAutoModeGLM(question, image);
-  }
-  var text = await callGLMApiDirect(model, question, image);
-  return { text: text, model: model };
-}
-
-async function callGLMApiDirect(model, question, image) {
-  var userContent = image ? [
-    { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
-    { type: 'image_url', image_url: { url: image } }
-  ] : question;
-
-  var messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
-    { role: 'user', content: userContent }
-  ];
-
-  var response = await fetch(API_PROXY_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({ provider: 'glm', model: model, messages: messages, max_tokens: 4000, temperature: 0.7 })
-  });
-
-  if (!response.ok) {
-    var err = await response.json().catch(function () { return {}; });
-    if (response.status === 404) {
-      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
-    }
-    throw new Error(err.error?.message || err.error || 'GLM API error (' + response.status + ')');
-  }
-
-  var data = await response.json();
-  return data.choices?.[0]?.message?.content || 'Tidak ada respons dari GLM';
-}
-
-async function handleAutoModeGLM(question, image) {
-  var listToTry = GLM_AUTO_MODELS.slice();
-  if (image) {
-    listToTry = ["glm-4.6v", "glm-4.6v-flash"].concat(
-      listToTry.filter(function(m) { return m !== "glm-4.6v" && m !== "glm-4.6v-flash"; })
-    );
-  }
-
-  var now = Date.now();
-  var validModels = listToTry.filter(function(m) {
-    if (globalFailedModels.has(m)) {
-      var cooldownStart = modelCooldowns.get(m) || 0;
-      if (now - cooldownStart < 60000) return false;
-      globalFailedModels.delete(m);
-      modelCooldowns.delete(m);
-    }
-    return true;
-  });
-
-  if (validModels.length === 0) {
-    validModels = listToTry.slice();
-  }
-
-  var lastError = null;
-  for (var i = 0; i < validModels.length; i++) {
-    var modelToTry = validModels[i];
-    console.log("[Auto Mode] Trying GLM model: " + modelToTry);
-    try {
-      var result = await callGLMApiDirect(modelToTry, question, image);
-      if (result && result.length > 5) {
-        return { text: result, model: modelToTry };
-      }
-      throw new Error("Respons kosong atau tidak valid");
-    } catch (err) {
-      console.warn("[Auto Mode] GLM Model " + modelToTry + " failed: " + err.message);
-      globalFailedModels.add(modelToTry);
-      modelCooldowns.set(modelToTry, Date.now());
-      lastError = err;
-      await new Promise(function(resolve) { setTimeout(resolve, 200); });
-    }
-  }
-
-  console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
-  var result = await callGLMApiDirect(listToTry[0], question, image);
-  return { text: result, model: listToTry[0] };
-}
-
-// ===== QWEN API =====
-
-async function callQwenApi(model, question, image) {
-  if (model === 'qwen-auto') {
-    return await handleAutoModeQwen(question, image);
-  }
-  var text = await callQwenApiDirect(model, question, image);
-  return { text: text, model: model };
-}
-
-async function callQwenApiDirect(model, question, image) {
-  var userContent = image ? [
-    { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
-    { type: 'image_url', image_url: { url: image } }
-  ] : question;
-
-  var messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
-    { role: 'user', content: userContent }
-  ];
-
-  var response = await fetch(API_PROXY_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      provider: 'qwen',
-      model: model,
-      messages: messages,
-      max_tokens: 4000,
-      temperature: 0.7
-    })
-  });
-
-  if (!response.ok) {
-    var err = await response.json().catch(function () { return {}; });
-    if (response.status === 404) {
-      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
-    }
-    throw new Error(err.message || err.error?.message || err.error || 'Qwen API error (' + response.status + ')');
-  }
-
-  var data = await response.json();
-  return data.choices?.[0]?.message?.content || 'Tidak ada respons dari Qwen';
-}
-
-async function handleAutoModeQwen(question, image) {
-  var listToTry = QWEN_AUTO_MODELS.slice();
-  var now = Date.now();
-  var validModels = listToTry.filter(function(m) {
-    if (globalFailedModels.has(m)) {
-      var cooldownStart = modelCooldowns.get(m) || 0;
-      if (now - cooldownStart < 60000) return false;
-      globalFailedModels.delete(m);
-      modelCooldowns.delete(m);
-    }
-    return true;
-  });
-
-  if (validModels.length === 0) {
-    validModels = listToTry.slice();
-  }
-
-  var lastError = null;
-  for (var i = 0; i < validModels.length; i++) {
-    var modelToTry = validModels[i];
-    console.log("[Auto Mode] Trying Qwen model: " + modelToTry);
-    try {
-      var result = await callQwenApiDirect(modelToTry, question, image);
-      if (result && result.length > 5) {
-        return { text: result, model: modelToTry };
-      }
-      throw new Error("Respons kosong atau tidak valid");
-    } catch (err) {
-      console.warn("[Auto Mode] Qwen Model " + modelToTry + " failed: " + err.message);
-      globalFailedModels.add(modelToTry);
-      modelCooldowns.set(modelToTry, Date.now());
-      lastError = err;
-      await new Promise(function(resolve) { setTimeout(resolve, 200); });
-    }
-  }
-
-  console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
-  var result = await callQwenApiDirect(listToTry[0], question, image);
-  return { text: result, model: listToTry[0] };
-}
-
-// ===== 9ROUTER API =====
-
-async function callRouterApi(model, question, image) {
-  if (model === 'router-auto') {
-    return await handleAutoModeRouter(question, image);
-  }
-  var text = await callRouterApiDirect(model, question, image);
-  return { text: text, model: model };
-}
-
-async function callRouterApiDirect(model, question, image) {
-  var userContent = image ? [
-    { type: 'text', text: question || 'Jelaskan soal pada gambar ini dan berikan solusi langkah demi langkah.' },
-    { type: 'image_url', image_url: { url: image } }
-  ] : question;
-
-  var messages = [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...chatHistory.slice(-6).map(function (h) { return { role: h.role, content: h.content }; }),
-    { role: 'user', content: userContent }
-  ];
-
-  var response = await fetch(API_PROXY_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      provider: '9router',
-      model: model,
-      messages: messages,
-      max_tokens: 4000,
-      temperature: 0.7
-    })
-  });
-
-  if (!response.ok) {
-    var err = await response.json().catch(function () { return {}; });
-    if (response.status === 404) {
-      throw new Error('Server AI tidak berjalan. Jalankan "npm run dev" lalu buka http://localhost:3000, atau deploy ke Vercel.');
-    }
-    throw new Error(err.message || err.error?.message || err.error || '9Router API error (' + response.status + ')');
-  }
-
-  var data = await response.json();
-  return data.choices?.[0]?.message?.content || 'Tidak ada respons dari 9Router';
-}
-
-async function handleAutoModeRouter(question, image) {
-  var listToTry = ROUTER_AUTO_MODELS.slice();
-  if (image) {
-    listToTry = ["ag/gemini-3.5-flash-low", "alibaba/deepseek-v4.1-flash", "Gacor", "glm/glm-4.6v", "ag/gemini-3-flash-agent"];
-  }
-
-  var now = Date.now();
-  var validModels = listToTry.filter(function(m) {
-    if (globalFailedModels.has(m)) {
-      var cooldownStart = modelCooldowns.get(m) || 0;
-      if (now - cooldownStart < 60000) return false;
-      globalFailedModels.delete(m);
-      modelCooldowns.delete(m);
-    }
-    return true;
-  });
-
-  if (validModels.length === 0) {
-    validModels = listToTry.slice();
-  }
-
-  var lastError = null;
-  for (var i = 0; i < validModels.length; i++) {
-    var modelToTry = validModels[i];
-    console.log("[Auto Mode] Trying 9Router model: " + modelToTry);
-    try {
-      var result = await callRouterApiDirect(modelToTry, question, image);
-      if (result && result.length > 5) {
-        return { text: result, model: modelToTry };
-      }
-      throw new Error("Respons kosong atau tidak valid");
-    } catch (err) {
-      console.warn("[Auto Mode] 9Router Model " + modelToTry + " failed: " + err.message);
-      globalFailedModels.add(modelToTry);
-      modelCooldowns.set(modelToTry, Date.now());
-      lastError = err;
-      await new Promise(function(resolve) { setTimeout(resolve, 200); });
-    }
-  }
-
-  console.log("[Auto Mode] All failed. Trying ultimate retry on best model...");
-  var result = await callRouterApiDirect(listToTry[0], question, image);
-  return { text: result, model: listToTry[0] };
 }
 
 // ===== MARKDOWN + MATH RENDERING =====
@@ -586,7 +593,7 @@ function formatResponse(text) {
     .replace(/`(.*?)`/g, '<code>$1</code>');
 }
 
-// ===== LOCAL STORAGE =====
+// ===== LOCAL STORAGE (CHAT HISTORY) =====
 
 function saveChatToStorage() {
   try {
@@ -671,7 +678,7 @@ function updateMessage(messageId, content, model) {
   messageDiv.innerHTML =
     '<div class="message-content">' +
     '<div class="ai-text markdown-body">' + formatResponse(content) + '</div>' +
-    (model ? '<span class="model-tag">' + model + '</span>' : '') +
+    (model ? '<span class="model-tag">' + escapeHtml(model) + '</span>' : '') +
     '</div>';
 }
 
@@ -681,30 +688,31 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-// ===== INIT =====
-loadChatFromStorage();
-messageInput.focus();
+// ===== DYNAMIC CUSTOM SELECT DROPDOWN + REFRESH BUTTON =====
 
-// ===== CUSTOM SELECT DROPDOWN =====
-(function () {
+var customSelectEl = null;
+var customSelectValueSpan = null;
+var customSelectOptionsPanel = null;
+var refreshModelsBtn = null;
+
+function initCustomSelectShell() {
   var nativeSelect = document.getElementById('ai-model-select');
-  if (!nativeSelect) return;
+  if (!nativeSelect || customSelectEl) return;
 
-  // Hide native select
   nativeSelect.style.display = 'none';
 
-  // Create custom dropdown structure
-  var customSelect = document.createElement('div');
-  customSelect.className = 'custom-select';
+  customSelectEl = document.createElement('div');
+  customSelectEl.className = 'custom-select';
 
-  // Create trigger button
   var trigger = document.createElement('button');
   trigger.className = 'custom-select-trigger';
   trigger.type = 'button';
 
-  var valueSpan = document.createElement('span');
-  valueSpan.className = 'custom-select-value';
-  valueSpan.textContent = nativeSelect.options[nativeSelect.selectedIndex].text;
+  customSelectValueSpan = document.createElement('span');
+  customSelectValueSpan.className = 'custom-select-value';
+  customSelectValueSpan.textContent = nativeSelect.options[nativeSelect.selectedIndex]
+    ? nativeSelect.options[nativeSelect.selectedIndex].text
+    : 'Auto';
 
   var arrowSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   arrowSvg.setAttribute('class', 'custom-select-arrow');
@@ -720,25 +728,112 @@ messageInput.focus();
   polyline.setAttribute('stroke-linejoin', 'round');
   arrowSvg.appendChild(polyline);
 
-  trigger.appendChild(valueSpan);
+  trigger.appendChild(customSelectValueSpan);
   trigger.appendChild(arrowSvg);
 
-  // Create options panel
-  var optionsPanel = document.createElement('div');
-  optionsPanel.className = 'custom-select-options';
+  customSelectOptionsPanel = document.createElement('div');
+  customSelectOptionsPanel.className = 'custom-select-options';
 
-  // Build options from native select
+  customSelectEl.appendChild(trigger);
+  customSelectEl.appendChild(customSelectOptionsPanel);
+
+  // Refresh button next to model dropdown
+  refreshModelsBtn = document.createElement('button');
+  refreshModelsBtn.type = 'button';
+  refreshModelsBtn.className = 'model-refresh-btn';
+  refreshModelsBtn.title = 'Sinkronkan ulang daftar model AI dari provider aktif';
+  refreshModelsBtn.setAttribute('aria-label', 'Refresh daftar model AI');
+  refreshModelsBtn.innerHTML =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<polyline points="23 4 23 10 17 10"></polyline>' +
+    '<polyline points="1 20 1 14 7 14"></polyline>' +
+    '<path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>' +
+    '</svg>';
+
+  refreshModelsBtn.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    globalFailedModels.clear();
+    modelCooldowns.clear();
+    initModelsCatalog(true);
+  });
+
+  nativeSelect.parentNode.appendChild(customSelectEl);
+  nativeSelect.parentNode.appendChild(refreshModelsBtn);
+
+  trigger.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var isOpen = customSelectEl.classList.contains('open');
+
+    var allSelects = document.querySelectorAll('.custom-select.open');
+    for (var k = 0; k < allSelects.length; k++) {
+      allSelects[k].classList.remove('open');
+    }
+
+    if (!isOpen) {
+      customSelectEl.classList.add('open');
+      var selectedOption = customSelectOptionsPanel.querySelector('.custom-select-option.selected');
+      if (selectedOption) {
+        selectedOption.scrollIntoView({ block: 'nearest' });
+      }
+    }
+  });
+
+  customSelectOptionsPanel.addEventListener('click', function (e) {
+    var target = e.target;
+    if (!target.classList.contains('custom-select-option')) return;
+
+    var value = target.getAttribute('data-value');
+    if (!value) return;
+
+    nativeSelect.value = value;
+    saveSelectedModel(value);
+    customSelectValueSpan.textContent = target.textContent;
+
+    var allOptions = customSelectOptionsPanel.querySelectorAll('.custom-select-option');
+    for (var m = 0; m < allOptions.length; m++) {
+      allOptions[m].classList.remove('selected');
+    }
+    target.classList.add('selected');
+    customSelectEl.classList.remove('open');
+  });
+
+  document.addEventListener('click', function (e) {
+    if (customSelectEl && !customSelectEl.contains(e.target)) {
+      customSelectEl.classList.remove('open');
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && customSelectEl && customSelectEl.classList.contains('open')) {
+      customSelectEl.classList.remove('open');
+      trigger.focus();
+    }
+  });
+
+  nativeSelect.addEventListener('change', function () {
+    saveSelectedModel(nativeSelect.value);
+    syncCustomSelectSelection();
+  });
+}
+
+function rebuildCustomSelect() {
+  var nativeSelect = document.getElementById('ai-model-select');
+  if (!nativeSelect) return;
+  if (!customSelectEl) initCustomSelectShell();
+
+  customSelectOptionsPanel.innerHTML = '';
+
   var children = nativeSelect.children;
   for (var i = 0; i < children.length; i++) {
     var child = children[i];
     if (child.tagName === 'OPTGROUP') {
-      // Create group label
       var groupLabel = document.createElement('div');
       groupLabel.className = 'custom-select-group-label';
       groupLabel.textContent = child.label;
-      optionsPanel.appendChild(groupLabel);
+      customSelectOptionsPanel.appendChild(groupLabel);
 
-      // Add options from this group
       var groupOptions = child.children;
       for (var j = 0; j < groupOptions.length; j++) {
         var opt = groupOptions[j];
@@ -749,97 +844,58 @@ messageInput.focus();
         if (opt.value === nativeSelect.value) {
           optionDiv.classList.add('selected');
         }
-        optionsPanel.appendChild(optionDiv);
+        customSelectOptionsPanel.appendChild(optionDiv);
       }
     } else if (child.tagName === 'OPTION') {
-      var optionDiv = document.createElement('div');
-      optionDiv.className = 'custom-select-option';
-      optionDiv.setAttribute('data-value', child.value);
-      optionDiv.textContent = child.text;
+      var topOptionDiv = document.createElement('div');
+      topOptionDiv.className = 'custom-select-option';
+      topOptionDiv.setAttribute('data-value', child.value);
+      topOptionDiv.textContent = child.text;
       if (child.value === nativeSelect.value) {
-        optionDiv.classList.add('selected');
+        topOptionDiv.classList.add('selected');
       }
-      optionsPanel.appendChild(optionDiv);
+      customSelectOptionsPanel.appendChild(topOptionDiv);
     }
   }
 
-  customSelect.appendChild(trigger);
-  customSelect.appendChild(optionsPanel);
+  syncCustomSelectSelection();
+}
 
-  // Insert after native select (inside .model-selector)
-  nativeSelect.parentNode.appendChild(customSelect);
+function syncCustomSelectSelection() {
+  var nativeSelect = document.getElementById('ai-model-select');
+  if (!nativeSelect || !customSelectValueSpan || !customSelectOptionsPanel) return;
 
-  // Toggle dropdown on trigger click
-  trigger.addEventListener('click', function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    var isOpen = customSelect.classList.contains('open');
+  var selectedOpt = nativeSelect.options[nativeSelect.selectedIndex];
+  customSelectValueSpan.textContent = selectedOpt ? selectedOpt.text : 'Auto';
 
-    // Close all other custom selects first
-    var allSelects = document.querySelectorAll('.custom-select.open');
-    for (var k = 0; k < allSelects.length; k++) {
-      allSelects[k].classList.remove('open');
+  var allOptions = customSelectOptionsPanel.querySelectorAll('.custom-select-option');
+  for (var n = 0; n < allOptions.length; n++) {
+    allOptions[n].classList.remove('selected');
+    if (allOptions[n].getAttribute('data-value') === nativeSelect.value) {
+      allOptions[n].classList.add('selected');
     }
+  }
+}
 
-    if (!isOpen) {
-      customSelect.classList.add('open');
-      // Scroll selected option into view
-      var selectedOption = optionsPanel.querySelector('.custom-select-option.selected');
-      if (selectedOption) {
-        selectedOption.scrollIntoView({ block: 'nearest' });
-      }
-    }
-  });
+function updateRefreshButtonState(loading, catalog) {
+  if (!refreshModelsBtn) return;
+  if (loading) {
+    refreshModelsBtn.classList.add('loading');
+    refreshModelsBtn.disabled = true;
+    refreshModelsBtn.title = 'Menarik daftar model terbaru...';
+  } else {
+    refreshModelsBtn.classList.remove('loading');
+    refreshModelsBtn.disabled = false;
+    var count = catalog ? getHealthyProviders(catalog).reduce(function (s, p) { return s + p.models.length; }, 0) : 0;
+    refreshModelsBtn.title = count > 0
+      ? 'Sinkronkan ulang model AI (tersimpan: ' + count + ' model)'
+      : 'Coba muat ulang daftar model AI';
+  }
+}
 
-  // Handle option click
-  optionsPanel.addEventListener('click', function (e) {
-    var target = e.target;
-    if (!target.classList.contains('custom-select-option')) return;
-
-    var value = target.getAttribute('data-value');
-    if (!value) return;
-
-    // Update native select
-    nativeSelect.value = value;
-
-    // Update displayed text
-    valueSpan.textContent = target.textContent;
-
-    // Update selected class
-    var allOptions = optionsPanel.querySelectorAll('.custom-select-option');
-    for (var m = 0; m < allOptions.length; m++) {
-      allOptions[m].classList.remove('selected');
-    }
-    target.classList.add('selected');
-
-    // Close dropdown
-    customSelect.classList.remove('open');
-  });
-
-  // Close on outside click
-  document.addEventListener('click', function (e) {
-    if (!customSelect.contains(e.target)) {
-      customSelect.classList.remove('open');
-    }
-  });
-
-  // Close on escape key
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && customSelect.classList.contains('open')) {
-      customSelect.classList.remove('open');
-      trigger.focus();
-    }
-  });
-
-  // Sync when native select changes programmatically
-  nativeSelect.addEventListener('change', function () {
-    valueSpan.textContent = nativeSelect.options[nativeSelect.selectedIndex].text;
-    var allOptions = optionsPanel.querySelectorAll('.custom-select-option');
-    for (var n = 0; n < allOptions.length; n++) {
-      allOptions[n].classList.remove('selected');
-      if (allOptions[n].getAttribute('data-value') === nativeSelect.value) {
-        allOptions[n].classList.add('selected');
-      }
-    }
-  });
-})();
+// ===== INIT =====
+initCustomSelectShell();
+rebuildCustomSelect();
+initModelsCatalog(false);
+loadChatFromStorage();
+messageInput.focus();

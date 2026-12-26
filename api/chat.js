@@ -2,33 +2,20 @@
  * Vercel Serverless Function - AI Chat Proxy
  *
  * Runs as a serverless function on Vercel when POST /api/chat is called.
- * API keys are read from Vercel environment variables
- * (Dashboard > Settings > Environment Variables).
+ * Providers & API keys are resolved dynamically from environment variables
+ * via api/_providers.js (zero hardcoded providers or models).
  *
  * Security:
  * - CORS is restricted to same-origin (the deployed site itself), localhost,
  *   and any extra origins listed in the ALLOWED_ORIGINS env var
- *   (comma-separated) — no more wildcard "*".
+ *   (comma-separated).
  * - Request body is validated and max_tokens is capped so the endpoint
  *   cannot be abused to drain API credits.
  *
  * For local development, server.js handles this endpoint instead.
  */
 
-const PROVIDERS = {
-  glm: {
-    url: 'https://api.z.ai/api/coding/paas/v4/chat/completions',
-    keyEnv: 'GLM_API_KEY'
-  },
-  qwen: {
-    url: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions',
-    keyEnv: 'ALIBABA_API_KEY'
-  },
-  '9router': {
-    url: 'https://9router.masrori.my.id/v1/chat/completions',
-    keyEnv: 'ROUTER_API_KEY'
-  }
-};
+const { getProviderById } = require('./_providers');
 
 const MAX_TOKENS_CAP = 4000;
 const MAX_MESSAGES = 30;
@@ -53,7 +40,7 @@ function resolveAllowedOrigin(req) {
   return extra.includes(origin) ? origin : null;
 }
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const allowedOrigin = resolveAllowedOrigin(req);
 
   if (allowedOrigin) {
@@ -85,9 +72,9 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Missing required fields: provider, model, messages' });
     }
 
-    const providerConfig = PROVIDERS[provider];
+    const providerConfig = getProviderById(provider);
     if (!providerConfig) {
-      return res.status(400).json({ error: 'Unknown provider: ' + provider });
+      return res.status(400).json({ error: 'Provider tidak aktif atau belum dikonfigurasi: ' + provider });
     }
 
     if (typeof model !== 'string' || model.length > 128) {
@@ -115,16 +102,11 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Messages too long' });
     }
 
-    const apiKey = process.env[providerConfig.keyEnv];
-    if (!apiKey) {
-      return res.status(500).json({ error: 'API key not configured for provider: ' + provider });
-    }
-
-    const response = await fetch(providerConfig.url, {
+    const response = await fetch(providerConfig.chatUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + apiKey
+        'Authorization': 'Bearer ' + providerConfig.apiKey
       },
       body: JSON.stringify({
         model: model,
@@ -146,4 +128,4 @@ export default async function handler(req, res) {
     console.error('[Vercel Proxy Error]', error.message);
     return res.status(500).json({ error: 'Internal server error: ' + error.message });
   }
-}
+};

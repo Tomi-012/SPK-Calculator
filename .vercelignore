@@ -2,7 +2,9 @@
 node_modules
 .git
 .openclaude
+.cache
 .env
+.env.local
 
 # Dev leftovers & documents (kept locally, never deployed)
 scripts
@@ -11,5 +13,5 @@ img/AHP
 *.py
 *.docx
 
-# Local dev server (Vercel uses api/chat.js instead)
+# Local dev server (Vercel uses api/*.js instead)
 server.js

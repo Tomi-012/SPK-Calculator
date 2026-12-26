@@ -1,4 +1,4 @@
-var CACHE_NAME = 'spk-calc-v8';
+var CACHE_NAME = 'spk-calc-v9';
 
 // Only pre-cache static assets that rarely change
 // HTML, JS, CSS, and manifest are fetched from network first (see fetch handler)
@@ -58,6 +58,11 @@ self.addEventListener('fetch', function(event) {
 
   // Only handle GET requests
   if (event.request.method !== 'GET') {
+    return;
+  }
+
+  // Never cache dynamic API endpoints in Service Worker
+  if (url.pathname.startsWith('/api/')) {
     return;
   }
 

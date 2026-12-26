@@ -1,0 +1,27 @@
+{
+  "tokens": {
+    "bg-base": "#0b0d12",
+    "bg-surface": "#141820",
+    "border": "#2a303c",
+    "border-focus": "rgba(251,191,36,0.6)",
+    "text-primary": "#eceef2",
+    "text-secondary": "#b3bac6",
+    "text-muted": "#818a99",
+    "amber": "#f59e0b",
+    "amber-light": "#fbbf24",
+    "amber-ink": "#17130b",
+    "green": "#10b981",
+    "green-light": "#6ee7b7",
+    "red": "#ef4444",
+    "paper": "#f5f0e1",
+    "paper-ink": "#25231e",
+    "font-sans": "Inter, system-ui, sans-serif",
+    "font-mono": "JetBrains Mono, Fira Code, monospace",
+    "radius-sm": "6px",
+    "radius-md": "12px",
+    "radius-lg": "18px",
+    "radius-xl": "24px"
+  },
+  "layout-pinned-at": "5e57faa",
+  "build-path": "code"
+}

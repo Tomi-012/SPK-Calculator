@@ -1,9 +1,10 @@
 /**
  * Local Development Server for SPK Calculator
- * 
+ *
  * Serves static files for local development.
- * AI API calls are proxied through this server to keep API keys secure.
- * 
+ * AI API calls and dynamic model discovery are proxied through this server
+ * using api/_providers.js to keep API keys secure and eliminate hardcoded models.
+ *
  * Run: npm run dev
  * Then open: http://localhost:3000
  */
@@ -11,6 +12,12 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const {
+  getConfiguredProviders,
+  getProviderById,
+  getModelsCatalog,
+  getPublicCatalog
+} = require('./api/_providers');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -30,11 +37,20 @@ app.use(express.static(path.join(__dirname), {
   }
 }));
 
-// ===== AI CHAT PROXY ENDPOINT =====
-const GLM_API_URL = 'https://api.z.ai/api/coding/paas/v4/chat/completions';
-const QWEN_API_BASE = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
-const ROUTER_API_BASE = 'https://9router.masrori.my.id/v1';
+// ===== DYNAMIC AI MODELS DISCOVERY ENDPOINT =====
+app.get('/api/models', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === '1' || req.query.refresh === 'true';
+    const catalog = await getModelsCatalog({ forceRefresh });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json(getPublicCatalog(catalog));
+  } catch (error) {
+    console.error('[Models Discovery Error]', error.message);
+    return res.status(500).json({ error: 'Failed to fetch AI models: ' + error.message });
+  }
+});
 
+// ===== AI CHAT PROXY ENDPOINT =====
 app.post('/api/chat', async (req, res) => {
   try {
     const { provider, model, messages, max_tokens, temperature } = req.body;
@@ -52,30 +68,16 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ error: 'Invalid messages format' });
     }
 
-    let apiUrl, apiKey;
-
-    if (provider === 'glm') {
-      apiUrl = GLM_API_URL;
-      apiKey = process.env.GLM_API_KEY;
-    } else if (provider === 'qwen') {
-      apiUrl = QWEN_API_BASE + '/chat/completions';
-      apiKey = process.env.ALIBABA_API_KEY;
-    } else if (provider === '9router') {
-      apiUrl = ROUTER_API_BASE + '/chat/completions';
-      apiKey = process.env.ROUTER_API_KEY;
-    } else {
-      return res.status(400).json({ error: 'Unknown provider: ' + provider });
+    const providerConfig = getProviderById(provider);
+    if (!providerConfig) {
+      return res.status(400).json({ error: 'Provider tidak aktif atau belum dikonfigurasi: ' + provider });
     }
 
-    if (!apiKey) {
-      return res.status(500).json({ error: 'API key not configured for provider: ' + provider });
-    }
-
-    const response = await fetch(apiUrl, {
+    const response = await fetch(providerConfig.chatUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + apiKey
+        'Authorization': 'Bearer ' + providerConfig.apiKey
       },
       body: JSON.stringify({
         model: model,
@@ -100,32 +102,34 @@ app.post('/api/chat', async (req, res) => {
 });
 
 app.listen(PORT, () => {
+  const configured = getConfiguredProviders();
   console.log('');
   console.log('========================================');
   console.log('  SPK Calculator - Local Development Server');
   console.log('========================================');
   console.log('');
   console.log('  Server running at: http://localhost:' + PORT);
+  console.log('  Active AI providers (' + configured.length + '): ' +
+    (configured.length > 0 ? configured.map((p) => p.name).join(', ') : 'none configured in .env'));
   console.log('');
-  console.log('  Methods:');
-  console.log('    http://localhost:' + PORT + '/methods/saw.html');
-  console.log('    http://localhost:' + PORT + '/methods/wp.html');
-  console.log('    http://localhost:' + PORT + '/methods/ahp.html');
-  console.log('    http://localhost:' + PORT + '/methods/topsis.html');
-  console.log('    http://localhost:' + PORT + '/methods/moora.html');
-  console.log('    http://localhost:' + PORT + '/methods/vikor.html');
-  console.log('    http://localhost:' + PORT + '/methods/promethee.html');
-  console.log('    http://localhost:' + PORT + '/methods/electre.html');
-  console.log('    http://localhost:' + PORT + '/methods/waspas.html');
-  console.log('    http://localhost:' + PORT + '/methods/smart.html');
-  console.log('');
-  console.log('  AI Chat (API keys secured in .env, proxied via /api/chat):');
-  console.log('    http://localhost:' + PORT + '/methods/saw-ai.html');
-  console.log('    http://localhost:' + PORT + '/methods/wp-ai.html');
-  console.log('    http://localhost:' + PORT + '/methods/ahp-ai.html');
-  console.log('    etc.');
+  console.log('  Endpoints:');
+  console.log('    GET  http://localhost:' + PORT + '/api/models');
+  console.log('    POST http://localhost:' + PORT + '/api/chat');
   console.log('');
   console.log('  Press Ctrl+C to stop');
   console.log('========================================');
   console.log('');
+
+  // Pre-warm dynamic models cache in background so first page load is instant
+  if (configured.length > 0) {
+    getModelsCatalog({ forceRefresh: false })
+      .then((catalog) => {
+        console.log('[Models] Ready (' + catalog.totalModels + ' models from ' +
+          catalog.providers.filter((p) => p.status === 'ok').length + ' healthy providers, source: ' +
+          catalog.cacheSource + ')');
+      })
+      .catch((err) => {
+        console.warn('[Models] Background warm-up failed:', err.message);
+      });
+  }
 });

@@ -294,8 +294,45 @@ body {
   font-size: 0.82rem;
   font-weight: 500;
   display: inline-block;
-  min-width: 160px;
+  min-width: 180px;
+  max-width: 340px;
   position: relative;
+}
+
+.model-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.model-refresh-btn:hover {
+  background-color: rgba(245, 158, 11, 0.08);
+  border-color: rgba(245, 158, 11, 0.4);
+  color: var(--cyan);
+}
+
+.model-refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.model-refresh-btn.loading svg {
+  animation: spk-spin 0.9s linear infinite;
+}
+
+@keyframes spk-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .custom-select-trigger {

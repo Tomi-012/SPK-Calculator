@@ -29,7 +29,7 @@ Setiap metode tersedia dalam dua varian: kalkulator biasa (`methods/<metode>.htm
   - **Float Sistem Komputer**: akurasi penuh IEEE 754 double precision 64-bit.
 - **Log Perhitungan Transparan**: setiap pembagian (normalisasi R) dan perkalian bobot (V) ditampilkan detail.
 - **PWA**: dapat di-install ke perangkat dan berfungsi offline (kecuali fitur AI Chat).
-- **AI Chat**: penjelasan interaktif per metode via GLM (Z.ai) atau Qwen (Alibaba DashScope), diproxy melalui backend agar API key tetap aman.
+- **AI Chat (Zero-Hardcode Dynamic Models)**: penjelasan interaktif per metode dengan penarikan otomatis model chat & vision yang sesuai dari setiap provider AI yang aktif di `.env` (9Router, Alibaba DashScope, GLM Z.AI, atau provider OpenAI-compatible lain), otomatis tersimpan di cache server & browser agar instan dipakai.
 
 ## 🛠️ Stack Teknologi
 
@@ -46,23 +46,23 @@ Buka `index.html` langsung di browser, atau melalui Live Server / Laragon / XAMP
    ```bash
    npm install
    ```
-2. Buat file `.env` di root project:
-   ```env
-   GLM_API_KEY=your_glm_api_key
-   ALIBABA_API_KEY=your_alibaba_api_key
+2. Salin `.env.example` menjadi `.env` di root project lalu isi minimal satu API key provider AI:
+   ```bash
+   cp .env.example .env
    ```
+   Provider tambahan OpenAI-compatible (seperti OpenRouter, Groq, OpenAI, dll.) juga bisa langsung ditambahkan lewat pola `AI_PROVIDER_<SLUG>_BASE_URL` dan `AI_PROVIDER_<SLUG>_API_KEY` di `.env` tanpa mengubah kode.
 3. Jalankan server:
    ```bash
    npm run dev
    ```
-4. Buka `http://localhost:3000`.
+4. Buka `http://localhost:3000`. Website akan otomatis menarik daftar model yang sesuai dari endpoint `/api/models`, menyimpannya ke cache lokal & `localStorage`, dan siap digunakan langsung.
 
 ### Deploy ke Vercel
 1. Import repository ke Vercel.
-2. Set Environment Variables di **Dashboard → Settings → Environment Variables**:
-   - `GLM_API_KEY` dan/atau `ALIBABA_API_KEY`
-   - `ALLOWED_ORIGINS` (opsional) — daftar origin tambahan yang boleh mengakses `/api/chat`, dipisah koma (misal custom domain). Same-origin dan localhost sudah diizinkan otomatis.
-3. Deploy. File development (folder `scripts/`, `docs/`, dll.) otomatis dikecualikan via `.vercelignore`.
+2. Set Environment Variables di **Dashboard → Settings → Environment Variables** sesuai `.env.example`:
+   - Minimal satu provider key (`ROUTER_API_KEY`, `ALIBABA_API_KEY`, `GLM_API_KEY`, atau `AI_PROVIDER_<SLUG>_*`)
+   - `ALLOWED_ORIGINS` (opsional) — daftar origin tambahan yang boleh mengakses `/api/chat` & `/api/models`, dipisah koma (misal custom domain). Same-origin dan localhost sudah diizinkan otomatis.
+3. Deploy. File development (folder `scripts/`, `docs/`, `.cache/`, dll.) otomatis dikecualikan via `.vercelignore`.
 
 ## 📝 Konfigurasi Presisi
 
