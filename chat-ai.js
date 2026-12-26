@@ -654,8 +654,6 @@ function formatResponse(text) {
   var safeInput = typeof text === 'string' ? text : '';
 
   if (typeof marked !== 'undefined') {
-    marked.setOptions({ breaks: true, gfm: true });
-
     var mathBlocks = [];
     var protectedText = safeInput;
 
@@ -673,8 +671,8 @@ function formatResponse(text) {
       return 'MATHPLACEHOLDER' + idx + 'ENDMATH';
     });
 
-    // Parse markdown, then strictly sanitize HTML BEFORE injecting trusted KaTeX markup
-    var rawHtml = marked.parse(protectedText);
+    // Parse markdown with Marked v18 stateless options, then strictly sanitize HTML BEFORE injecting trusted KaTeX markup
+    var rawHtml = marked.parse(protectedText, { breaks: true, gfm: true });
     var html = sanitizeMarkdownHtml(rawHtml);
 
     mathBlocks.forEach(function (block, idx) {

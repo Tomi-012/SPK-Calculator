@@ -1,424 +1,315 @@
 <!doctype html>
 <html lang="id">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SPK Calculator | Sistem Pendukung Keputusan Multi-Metode</title>
-    <meta
-      name="description"
-      content="Kalkulator SPK multi-metode: SAW, WP, AHP, TOPSIS, MOORA, VIKOR, PROMETHEE, ELECTRE, WASPAS, SMART. Transparan, akurat, dan mudah digunakan untuk tugas kuliah."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="style.css" />
-    <link rel="icon" type="image/png" href="img/icon-spk.PNG" />
-    <link rel="manifest" href="manifest.json" />
-    <meta name="theme-color" content="#8b5cf6" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta
-      name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
-    />
-    <meta name="apple-mobile-web-app-title" content="SPK Calculator" />
-    <link rel="apple-touch-icon" href="img/icon-spk.PNG" />
-  </head>
 
-  <body>
-    <!-- Animated background -->
-    <div class="bg-orbs" aria-hidden="true">
-      <div class="orb orb-1"></div>
-      <div class="orb orb-2"></div>
-      <div class="orb orb-3"></div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPK Calculator | Sistem Pendukung Keputusan Multi-Metode</title>
+  <meta name="description"
+    content="Kalkulator SPK multi-metode: SAW, WP, AHP, TOPSIS, MOORA, VIKOR, PROMETHEE, ELECTRE, WASPAS, SMART. Transparan, akurat, dan mudah digunakan untuk tugas kuliah." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" type="image/png" href="img/icon-spk.PNG" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#8b5cf6" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SPK Calculator" />
+  <link rel="apple-touch-icon" href="img/icon-spk.PNG" />
+</head>
+
+<body>
+  <!-- Animated background -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">
+          <img src="img/icon-spk.PNG" alt="SPK" />
+        </div>
+        <div class="logo-text">
+          <span class="logo-main">SPK Calculator</span>
+          <span class="logo-sub">Sistem Pendukung Keputusan</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-donate" title="Donasi Developer" aria-label="Donate">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path
+              d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+            <path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9" />
+            <path d="m14 15 2 2" />
+            <path d="m17 12 2 2" />
+            <path d="m11 18 2 2" />
+          </svg>
+          <span>Donate</span>
+        </button>
+        <button id="pwa-install-btn" class="pwa-install-btn" style="display: none" title="Install Aplikasi">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 5v14M5 12l7 7 7-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+          <span class="pwa-btn-text">Install</span>
+        </button>
+        <div class="header-badge">
+          <span class="badge-dot"></span>
+          Multi-Metode
+        </div>
+        <a href="https://github.com/Tomi-012/SPK-Calculator" class="btn-github" target="_blank"
+          rel="noopener noreferrer" title="GitHub Mas Tomi" aria-label="GitHub Mas Tomi">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path
+              d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.05.78 2.12 0 1.53-.01 2.77-.01 3.15 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Landing Page -->
+  <main class="landing-container">
+    <!-- Hero Section -->
+    <div class="landing-hero">
+      <h1 class="hero-title">Sistem Pendukung Keputusan</h1>
+      <p class="hero-desc">
+        Pilih metode perhitungan yang akan digunakan untuk menyelesaikan tugas
+        SPK Anda.
+      </p>
+      <p class="hero-sub">
+        Semua metode dilengkapi log perhitungan detail langkah demi langkah.
+      </p>
     </div>
 
-    <!-- Header -->
-    <header class="site-header">
-      <div class="header-inner">
-        <div class="logo">
-          <div class="logo-icon">
-            <img src="img/icon-spk.PNG" alt="SPK" />
-          </div>
-          <div class="logo-text">
-            <span class="logo-main">SPK Calculator</span>
-            <span class="logo-sub">Sistem Pendukung Keputusan</span>
-          </div>
+    <!-- Method Grid -->
+    <div class="method-grid">
+      <!-- SAW -->
+      <a href="methods/saw.html" class="method-card" data-color="purple">
+        <div class="method-accent accent-purple"></div>
+        <div class="method-content">
+          <div class="method-badge badge-purple">SAW</div>
+          <h3 class="method-name">Simple Additive Weighting</h3>
+          <p class="method-desc">
+            Penjumlahan terbobot. Metode paling sederhana dan umum digunakan
+            dalam SPK.
+          </p>
         </div>
-        <div class="header-actions">
-          <button type="button" class="btn-donate" title="Donasi Developer" aria-label="Donate">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-              <path d="M12 5 9.04 7.96a2.17 2.17 0 0 0 0 3.08c.82.82 2.13.85 3 .07l2.07-1.9"/>
-              <path d="m14 15 2 2"/>
-              <path d="m17 12 2 2"/>
-              <path d="m11 18 2 2"/>
-            </svg>
-            <span>Donate</span>
-          </button>
-          <button
-            id="pwa-install-btn"
-            class="pwa-install-btn"
-            style="display: none"
-            title="Install Aplikasi"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M12 5v14M5 12l7 7 7-7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span class="pwa-btn-text">Install</span>
-          </button>
-          <div class="header-badge">
-            <span class="badge-dot"></span>
-            Multi-Metode
-          </div>
-          <a
-            href="https://github.com/Tomi-012"
-            class="btn-github"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="GitHub Mas Tomi"
-            aria-label="GitHub Mas Tomi"
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path
-                d="M12 .5C5.73.5.5 5.73.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.79 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.05.78 2.12 0 1.53-.01 2.77-.01 3.15 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.73 18.27.5 12 .5z"
-              />
-            </svg>
-          </a>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
         </div>
-      </div>
-    </header>
+      </a>
 
-    <!-- Landing Page -->
-    <main class="landing-container">
-      <!-- Hero Section -->
-      <div class="landing-hero">
-        <h1 class="hero-title">Sistem Pendukung Keputusan</h1>
-        <p class="hero-desc">
-          Pilih metode perhitungan yang akan digunakan untuk menyelesaikan tugas
-          SPK Anda.
-        </p>
-        <p class="hero-sub">
-          Semua metode dilengkapi log perhitungan detail langkah demi langkah.
-        </p>
-      </div>
+      <!-- WP -->
+      <a href="methods/wp.html" class="method-card" data-color="cyan">
+        <div class="method-accent accent-cyan"></div>
+        <div class="method-content">
+          <div class="method-badge badge-cyan">WP</div>
+          <h3 class="method-name">Weighted Product</h3>
+          <p class="method-desc">
+            Perkalian terbobot menggunakan pangkat. Alternatif dari SAW dengan
+            pendekatan multiplikatif.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-      <!-- Method Grid -->
-      <div class="method-grid">
-        <!-- SAW -->
-        <a
-          href="methods/saw.html"
-          class="method-card"
-          data-color="purple"
-        >
-          <div class="method-accent accent-purple"></div>
-          <div class="method-content">
-            <div class="method-badge badge-purple">SAW</div>
-            <h3 class="method-name">Simple Additive Weighting</h3>
-            <p class="method-desc">
-              Penjumlahan terbobot. Metode paling sederhana dan umum digunakan
-              dalam SPK.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- AHP -->
+      <a href="methods/ahp.html" class="method-card" data-color="amber">
+        <div class="method-accent accent-amber"></div>
+        <div class="method-content">
+          <div class="method-badge badge-amber">AHP</div>
+          <h3 class="method-name">Analytical Hierarchy Process</h3>
+          <p class="method-desc">
+            Perbandingan berpasangan antar kriteria dengan uji konsistensi
+            (CR). Termasuk perhitungan dengan range nilai subkriteria.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- WP -->
-        <a
-          href="methods/wp.html"
-          class="method-card"
-          data-color="cyan"
-        >
-          <div class="method-accent accent-cyan"></div>
-          <div class="method-content">
-            <div class="method-badge badge-cyan">WP</div>
-            <h3 class="method-name">Weighted Product</h3>
-            <p class="method-desc">
-              Perkalian terbobot menggunakan pangkat. Alternatif dari SAW dengan
-              pendekatan multiplikatif.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- TOPSIS -->
+      <a href="methods/topsis.html" class="method-card" data-color="green">
+        <div class="method-accent accent-green"></div>
+        <div class="method-content">
+          <div class="method-badge badge-green">TOPSIS</div>
+          <h3 class="method-name">
+            Technique for Order of Preference by Similarity to Ideal Solution
+          </h3>
+          <p class="method-desc">
+            Kedekatan terhadap solusi ideal positif dan negatif. Normalisasi
+            vektor Euclidean.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- AHP -->
-        <a
-          href="methods/ahp.html"
-          class="method-card"
-          data-color="amber"
-        >
-          <div class="method-accent accent-amber"></div>
-          <div class="method-content">
-            <div class="method-badge badge-amber">AHP</div>
-            <h3 class="method-name">Analytical Hierarchy Process</h3>
-            <p class="method-desc">
-              Perbandingan berpasangan antar kriteria dengan uji konsistensi
-              (CR). Termasuk perhitungan dengan range nilai subkriteria.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- MOORA -->
+      <a href="methods/moora.html" class="method-card" data-color="rose">
+        <div class="method-accent accent-rose"></div>
+        <div class="method-content">
+          <div class="method-badge badge-rose">MOORA</div>
+          <h3 class="method-name">
+            Multi-Objective Optimization on the Basis of Ratio Analysis
+          </h3>
+          <p class="method-desc">
+            Optimasi multi-objektif berbasis rasio. Selisih benefit dan cost
+            ternormalisasi.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- TOPSIS -->
-        <a
-          href="methods/topsis.html"
-          class="method-card"
-          data-color="green"
-        >
-          <div class="method-accent accent-green"></div>
-          <div class="method-content">
-            <div class="method-badge badge-green">TOPSIS</div>
-            <h3 class="method-name">
-              Technique for Order of Preference by Similarity to Ideal Solution
-            </h3>
-            <p class="method-desc">
-              Kedekatan terhadap solusi ideal positif dan negatif. Normalisasi
-              vektor Euclidean.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- VIKOR -->
+      <a href="methods/vikor.html" class="method-card" data-color="blue">
+        <div class="method-accent accent-blue"></div>
+        <div class="method-content">
+          <div class="method-badge badge-blue">VIKOR</div>
+          <h3 class="method-name">
+            VIsekriterijumsko KOmpromisno Rangiranje
+          </h3>
+          <p class="method-desc">
+            Solusi kompromi multikriteria. Menentukan ranking berdasarkan
+            kedekatan ke solusi ideal.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- MOORA -->
-        <a
-          href="methods/moora.html"
-          class="method-card"
-          data-color="rose"
-        >
-          <div class="method-accent accent-rose"></div>
-          <div class="method-content">
-            <div class="method-badge badge-rose">MOORA</div>
-            <h3 class="method-name">
-              Multi-Objective Optimization on the Basis of Ratio Analysis
-            </h3>
-            <p class="method-desc">
-              Optimasi multi-objektif berbasis rasio. Selisih benefit dan cost
-              ternormalisasi.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- PROMETHEE -->
+      <a href="methods/promethee.html" class="method-card" data-color="orange">
+        <div class="method-accent accent-orange"></div>
+        <div class="method-content">
+          <div class="method-badge badge-orange">PROMETHEE</div>
+          <h3 class="method-name">
+            Preference Ranking Organization Method for Enrichment Evaluation
+          </h3>
+          <p class="method-desc">
+            Outranking berbasis fungsi preferensi. Entering flow, leaving
+            flow, dan net flow.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- VIKOR -->
-        <a
-          href="methods/vikor.html"
-          class="method-card"
-          data-color="blue"
-        >
-          <div class="method-accent accent-blue"></div>
-          <div class="method-content">
-            <div class="method-badge badge-blue">VIKOR</div>
-            <h3 class="method-name">
-              VIsekriterijumsko KOmpromisno Rangiranje
-            </h3>
-            <p class="method-desc">
-              Solusi kompromi multikriteria. Menentukan ranking berdasarkan
-              kedekatan ke solusi ideal.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- ELECTRE -->
+      <a href="methods/electre.html" class="method-card" data-color="teal">
+        <div class="method-accent accent-teal"></div>
+        <div class="method-content">
+          <div class="method-badge badge-teal">ELECTRE</div>
+          <h3 class="method-name">
+            Elimination Et Choix Traduisant la Realité
+          </h3>
+          <p class="method-desc">
+            Eliminasi berdasarkan concordance dan discordance. Matriks
+            outranking dominasi.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- PROMETHEE -->
-        <a
-          href="methods/promethee.html"
-          class="method-card"
-          data-color="orange"
-        >
-          <div class="method-accent accent-orange"></div>
-          <div class="method-content">
-            <div class="method-badge badge-orange">PROMETHEE</div>
-            <h3 class="method-name">
-              Preference Ranking Organization Method for Enrichment Evaluation
-            </h3>
-            <p class="method-desc">
-              Outranking berbasis fungsi preferensi. Entering flow, leaving
-              flow, dan net flow.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- WASPAS -->
+      <a href="methods/waspas.html" class="method-card" data-color="pink">
+        <div class="method-accent accent-pink"></div>
+        <div class="method-content">
+          <div class="method-badge badge-pink">WASPAS</div>
+          <h3 class="method-name">
+            Weighted Aggregated Sum Product Assessment
+          </h3>
+          <p class="method-desc">
+            Gabungan WSM dan WPM. Kombinasi penjumlahan dan perkalian terbobot
+            dengan parameter lambda.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
 
-        <!-- ELECTRE -->
-        <a
-          href="methods/electre.html"
-          class="method-card"
-          data-color="teal"
-        >
-          <div class="method-accent accent-teal"></div>
-          <div class="method-content">
-            <div class="method-badge badge-teal">ELECTRE</div>
-            <h3 class="method-name">
-              Elimination Et Choix Traduisant la Realité
-            </h3>
-            <p class="method-desc">
-              Eliminasi berdasarkan concordance dan discordance. Matriks
-              outranking dominasi.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+      <!-- SMART -->
+      <a href="methods/smart.html" class="method-card" data-color="lime">
+        <div class="method-accent accent-lime"></div>
+        <div class="method-content">
+          <div class="method-badge badge-lime">SMART</div>
+          <h3 class="method-name">Simple Multi-Attribute Rating Technique</h3>
+          <p class="method-desc">
+            Teknik utilitas multi-atribut sederhana. Konversi nilai ke skala
+            utilitas 0–1.
+          </p>
+        </div>
+        <div class="method-arrow">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" />
+          </svg>
+        </div>
+      </a>
+    </div>
+  </main>
 
-        <!-- WASPAS -->
-        <a
-          href="methods/waspas.html"
-          class="method-card"
-          data-color="pink"
-        >
-          <div class="method-accent accent-pink"></div>
-          <div class="method-content">
-            <div class="method-badge badge-pink">WASPAS</div>
-            <h3 class="method-name">
-              Weighted Aggregated Sum Product Assessment
-            </h3>
-            <p class="method-desc">
-              Gabungan WSM dan WPM. Kombinasi penjumlahan dan perkalian terbobot
-              dengan parameter lambda.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
+  <!-- Footer -->
+  <footer class="site-footer">
+    <p>&copy; 2026 <strong>Mas Tomi</strong>. All Rights Reserved.</p>
+    <p>SPK Calculator &mdash; Sistem Pendukung Keputusan Multi-Metode</p>
+    <p class="footer-sub">
+      Semua perhitungan dilakukan secara transparan dengan presisi.
+    </p>
+  </footer>
 
-        <!-- SMART -->
-        <a
-          href="methods/smart.html"
-          class="method-card"
-          data-color="lime"
-        >
-          <div class="method-accent accent-lime"></div>
-          <div class="method-content">
-            <div class="method-badge badge-lime">SMART</div>
-            <h3 class="method-name">Simple Multi-Attribute Rating Technique</h3>
-            <p class="method-desc">
-              Teknik utilitas multi-atribut sederhana. Konversi nilai ke skala
-              utilitas 0–1.
-            </p>
-          </div>
-          <div class="method-arrow">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12h14M12 5l7 7-7 7"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </div>
-        </a>
-      </div>
-    </main>
+  <!-- Donate modal logic -->
+  <script src="donate.js"></script>
+  <!-- PWA: service worker registration + install button logic -->
+  <script src="pwa.js"></script>
+</body>
 
-    <!-- Footer -->
-    <footer class="site-footer">
-      <p>&copy; 2026 <strong>Mas Tomi</strong>. All Rights Reserved.</p>
-      <p>SPK Calculator &mdash; Sistem Pendukung Keputusan Multi-Metode</p>
-      <p class="footer-sub">
-        Semua perhitungan dilakukan secara transparan dengan presisi.
-      </p>
-    </footer>
-
-    <!-- Donate modal logic -->
-    <script src="donate.js"></script>
-    <!-- PWA: service worker registration + install button logic -->
-    <script src="pwa.js"></script>
-  </body>
 </html>

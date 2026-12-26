@@ -9,7 +9,7 @@
  * Then open: http://localhost:3000
  */
 
-require('dotenv').config();
+require('dotenv').config({ quiet: true, fast: true });
 const express = require('express');
 const path = require('path');
 const {
@@ -157,6 +157,19 @@ app.use(express.static(path.join(__dirname), {
     res.setHeader('Expires', '0');
   }
 }));
+
+// Express 5 centralized error handler (prevents raw HTML stack traces on malformed JSON or oversized payloads)
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err && (err.type === 'entity.too.large' || err.status === 413)) {
+    return res.status(413).json({ error: 'Ukuran payload melebihi batas maksimal (10MB).' });
+  }
+  if (err && (err.type === 'entity.parse.failed' || err.status === 400)) {
+    return res.status(400).json({ error: 'Format JSON tidak valid.' });
+  }
+  console.error('[Server Error]', err && err.message ? err.message : err);
+  return res.status(500).json({ error: 'Terjadi kesalahan internal server.' });
+});
 
 app.listen(PORT, () => {
   const configured = getConfiguredProviders();
